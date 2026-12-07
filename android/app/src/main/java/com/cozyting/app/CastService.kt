@@ -12,6 +12,7 @@ import android.content.pm.ServiceInfo
 import android.media.projection.MediaProjection
 import android.media.projection.MediaProjectionManager
 import android.net.wifi.WifiManager
+import android.media.AudioManager
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
@@ -321,6 +322,15 @@ class CastService : Service() {
     @Volatile private var lastPcmAtMs: Long = 0L
     /** 累计补静音的毫秒数（诊断用）。 */
     @Volatile private var silenceFilledMs: Long = 0L
+    /** 开本机出声前的系统媒体音量，停止时原样恢复（"只本次有效"）。 */
+    private var musicVolBeforeMonitor = -1
+    private var musicMutedBeforeMonitor = false
+    /** 采集线程 id：给它抬到 URGENT_AUDIO，减少刷抖音时的抽取抖动。 */
+    @Volatile private var audioThreadId = -1L
+    /** 开启手机输出前系统的媒体音量索引（-1 表示未接管）。 */
+    private var monitorOrigVolumeIndex: Int = -1
+    private var monitorOrigMuted: Boolean = false
+    @Volatile private var monitorPct: Int = 60
     private val captureLock = Any()
     private val pcmBlocks = AtomicInteger(0)
     private var pcmPeak = 0
@@ -429,7 +439,7 @@ class CastService : Service() {
                 val lv = intent?.getIntExtra(EXTRA_LOCAL_MONITOR_LEVEL, sessionLocalMonitorLevel)
                     ?: sessionLocalMonitorLevel
                 sessionLocalMonitorLevel = lv.coerceIn(0, 100)
-                localMonitor?.setLevel(sessionLocalMonitorLevel)
+                if (localMonitorActive) applyMonitorStreamVolume(sessionLocalMonitorLevel)
                 return START_NOT_STICKY
             }
             ACTION_PAUSE -> { bg("pause") { paused = true; runCatching { localMonitor?.pause() }; event("暂停: " + NativeBridge.pause(h)); updateNotification(); QuickSettingsTileCompat.requestListeningState(this) }; return START_NOT_STICKY }
@@ -1044,6 +1054,12 @@ class CastService : Service() {
     }
 
     private fun applyLocalMuteForActiveBackend() {
+        if (localMonitorActive) {
+            localMute.skip("local monitor owns STREAM_MUSIC")
+            localMuteStatusResId = R.string.cast_mute_status_stopped
+            localMuteStatusZh = "本机同步出声中（媒体音量由本机输出接管）"
+            return
+        }
         when (activeMuteHandling) {
             AudioCaptureBackend.LocalMuteHandling.ISOLATED_APP_LOOPBACK -> {
                 localMute.skip("isolated single-app loopback mute")
@@ -1226,6 +1242,11 @@ class CastService : Service() {
         return when (result) {
             is AudioCaptureBackend.StartResult.Started -> {
                 lastPcmAtMs = SystemClock.elapsedRealtime()
+        val tid = Thread.currentThread().id
+        if (tid != audioThreadId) {
+            audioThreadId = tid
+            runCatching { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_URGENT_AUDIO) }
+        }
                 startSilenceKeeper(enc)
                 captureBackend = backend
                 activeMuteHandling = result.muteHandling
@@ -1238,6 +1259,41 @@ class CastService : Service() {
                 false
             }
         }
+    }
+
+    /**
+     * 手机出声的响度直接改系统媒体音量（STREAM_MUSIC）：
+     * 投送期间应用默认会把 STREAM_MUSIC 静音，这里在开启手机输出时解除静音并设到用户选的百分比，
+     * 记下原始索引与静音状态，关闭手机输出或停止投送时还原（只对本次投送有效）。
+     */
+    private fun applyMonitorStreamVolume(pct: Int) {
+        val am = runCatching { getSystemService(AudioManager::class.java) }.getOrNull() ?: return
+        if (monitorOrigVolumeIndex < 0) {
+            monitorOrigVolumeIndex = am.getStreamVolume(AudioManager.STREAM_MUSIC)
+            monitorOrigMuted = runCatching { am.isStreamMute(AudioManager.STREAM_MUSIC) }.getOrDefault(false)
+        }
+        val max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+        val idx = (pct.coerceIn(0, 100) * max / 100).coerceIn(1, max)
+        runCatching {
+            am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_UNMUTE, 0)
+            am.setStreamVolume(AudioManager.STREAM_MUSIC, idx, 0)
+        }
+        monitorPct = pct.coerceIn(0, 100)
+        AppLog.i(TAG, "LOCAL_MONITOR_VOL pct=$pct -> index=$idx/$max (orig=$monitorOrigVolumeIndex muted=$monitorOrigMuted)")
+    }
+
+    private fun restoreMonitorStreamVolume() {
+        val am = runCatching { getSystemService(AudioManager::class.java) }.getOrNull() ?: return
+        val orig = monitorOrigVolumeIndex
+        if (orig < 0) return
+        runCatching {
+            am.setStreamVolume(AudioManager.STREAM_MUSIC, orig, 0)
+            if (monitorOrigMuted) {
+                am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_MUTE, 0)
+            }
+        }
+        monitorOrigVolumeIndex = -1
+        AppLog.i(TAG, "LOCAL_MONITOR_VOL restored index=$orig muted=$monitorOrigMuted")
     }
 
     /** 按设置开启本机同步出声；失败只记事件，不影响投送主链路。 */
@@ -1255,6 +1311,8 @@ class CastService : Service() {
         if (ok) {
             localMonitor = out
             localMonitorActive = true
+            takeOverSystemMusicVolume(level)
+            applyMonitorStreamVolume(if (sessionLocalMonitorLevel >= 0) sessionLocalMonitorLevel else settingsStore.localMonitorLevel)
             event(
                 if (mode == LocalMonitorOutput.Mode.LOW) {
                     "手机本机同步出声：低频单元（2.1 声道），延迟垫片 ${delayMs}ms"
@@ -1267,7 +1325,41 @@ class CastService : Service() {
         }
     }
 
+    /** 接管 STREAM_MUSIC：解除静音并按电平设索引（先记录原值，停止时恢复）。 */
+    private fun takeOverSystemMusicVolume(levelPct: Int) {
+        val am = runCatching { getSystemService(AudioManager::class.java) }.getOrNull() ?: return
+        if (musicVolBeforeMonitor < 0) {
+            musicVolBeforeMonitor = runCatching { am.getStreamVolume(AudioManager.STREAM_MUSIC) }.getOrDefault(-1)
+            musicMutedBeforeMonitor = runCatching { am.isStreamMute(AudioManager.STREAM_MUSIC) }.getOrDefault(false)
+        }
+        runCatching { am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_UNMUTE, 0) }
+        applySystemMusicLevel(levelPct)
+        event("本机出声接管系统媒体音量（原 ${musicVolBeforeMonitor}，静音=${musicMutedBeforeMonitor}）")
+    }
+
+    private fun applySystemMusicLevel(levelPct: Int) {
+        val am = runCatching { getSystemService(AudioManager::class.java) }.getOrNull() ?: return
+        val max = runCatching { am.getStreamMaxVolume(AudioManager.STREAM_MUSIC) }.getOrDefault(15)
+        val idx = ((levelPct.coerceIn(0, 100) * max) / 100).coerceIn(0, max)
+        runCatching { am.setStreamVolume(AudioManager.STREAM_MUSIC, idx, 0) }
+    }
+
+    /** 恢复开本机出声前的媒体音量与静音状态；重复调用安全。 */
+    private fun restoreSystemMusicVolume() {
+        if (musicVolBeforeMonitor < 0) return
+        val am = runCatching { getSystemService(AudioManager::class.java) }.getOrNull()
+        if (am != null) {
+            runCatching { am.setStreamVolume(AudioManager.STREAM_MUSIC, musicVolBeforeMonitor, 0) }
+            if (musicMutedBeforeMonitor) {
+                runCatching { am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_MUTE, 0) }
+            }
+        }
+        musicVolBeforeMonitor = -1
+        musicMutedBeforeMonitor = false
+    }
+
     private fun stopLocalMonitor() {
+        restoreMonitorStreamVolume()
         localMonitorActive = false
         localMonitorLatencyMs = -1
         val m = localMonitor ?: return

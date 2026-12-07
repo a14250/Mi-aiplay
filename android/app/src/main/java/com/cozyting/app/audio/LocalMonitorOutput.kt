@@ -26,7 +26,8 @@ class LocalMonitorOutput(
     private var track: AudioTrack? = null
     private var mode: Mode = Mode.OFF
     @Volatile private var running = false
-    @Volatile private var gain: Float = 0.6f
+    /** 音频增益固定 1.0：响度由系统媒体音量（STREAM_MUSIC）决定，应用内不再衰减。 */
+    private val gain: Float = 1f
     private var feeder: Thread? = null
 
     private val capBytes = sampleRate * 3 * 4
@@ -98,7 +99,7 @@ class LocalMonitorOutput(
             return false
         }
         this.mode = mode
-        gain = levelPct.coerceIn(0, 100) / 100f
+        // 满幅输出，响度由系统媒体音量控制
         if (mode == Mode.LOW) configureLowPass(cutoffHz)
         resetLowPass()
         targetMs = delayMs.coerceIn(0, 3000)
@@ -125,8 +126,9 @@ class LocalMonitorOutput(
         return true
     }
 
+    /** 兼容旧调用：音量已在系统媒体流上处理，这里不再做增益。 */
     fun setLevel(levelPct: Int) {
-        gain = levelPct.coerceIn(0, 100) / 100f
+        // no-op：见 CastService 的 setStreamVolume 控制
     }
 
     fun pause() { runCatching { track?.pause() } }
