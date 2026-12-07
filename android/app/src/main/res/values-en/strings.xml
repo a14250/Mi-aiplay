@@ -640,4 +640,19 @@
     <string name="settings_qs_tile_guide_msg">1. Swipe down from the top to open Quick Settings;\n2. Tap the Edit (pencil) button;\n3. Drag \"CozyTing\" from the available tiles into your active panel, then tap it anytime to open the floating cast card.</string>
     <string name="settings_qs_tile_guide_ok">Got it</string>
     <string name="settings_qs_tile_preview_btn">Preview floating card</string>
+    <!-- 2.0 cast telemetry: codec / live bitrate / latency -->
+    <string name="metrics_codec_value">AAC-LC 48k</string>
+    <string name="metrics_codec_value_default">AAC-LC 48k</string>
+    <string name="metrics_unknown">—</string>
+    <string name="metrics_codec_desc">Audio codec, tap to change bitrate</string>
+    <string name="metrics_bitrate_unit">%1$d kbps</string>
+    <string name="metrics_latency_unit">%1$d ms</string>
+    <string name="codec_sheet_title">Audio codec</string>
+    <string name="codec_sheet_fixed_note">MiPlay only negotiates AAC-LC / 48 kHz / stereo; the bitrate tier is what you can change.</string>
+    <string name="codec_sheet_bitrate_label">Bitrate tier</string>
+    <string name="codec_sheet_bitrate_128">128 kbps · light</string>
+    <string name="codec_sheet_bitrate_192">192 kbps · balanced</string>
+    <string name="codec_sheet_bitrate_256">256 kbps · default hi-fi</string>
+    <string name="codec_sheet_apply_hint">Applies from the next cast session; the current session keeps its bitrate.</string>
+    <string name="theme_toggle_desc">Switch dark / light</string>
 </resources>

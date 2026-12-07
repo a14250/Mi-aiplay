@@ -34,6 +34,23 @@ data class UiPalette(
     val statusSuccess: Int,
     val statusWarning: Int,
     val statusError: Int,
+    // —— 2.0 新增语义色：渐变强调、实时信号、指标胶囊与环境光 ——
+    /** 强调色渐变起点（按钮/徽标/进度高光）。 */
+    val accentGradientStart: Int = accent,
+    /** 强调色渐变终点。 */
+    val accentGradientEnd: Int = accentBright,
+    /** 「正在投送」实时信号色（呼吸点、码率有效性指示）。 */
+    val liveSignal: Int = statusSuccess,
+    /** 实时信号色的柔和底（用于呼吸点外圈光晕）。 */
+    val liveSignalSoft: Int = accentSoftBg,
+    /** 技术指标胶囊底色（协议 / 码率 / 延迟）。 */
+    val metricChipBg: Int = controlSurface,
+    /** 技术指标胶囊描边。 */
+    val metricChipBorder: Int = panelBorder,
+    /** 技术指标文字色（比正文弱、比三级文字强）。 */
+    val metricChipText: Int = textSecondary,
+    /** 首页环境光晕叠加色（专辑氛围底之上的低饱和渐变）。 */
+    val ambientGlow: Int = accentSoftBg,
 ) {
     companion object {
         const val RADIUS_PANEL_DP = 24
@@ -76,6 +93,14 @@ data class UiPalette(
             statusSuccess = rgb(52, 211, 153),
             statusWarning = rgb(251, 191, 36),
             statusError = rgb(248, 113, 113),
+            accentGradientStart = rgb(99, 102, 241),
+            accentGradientEnd = rgb(56, 189, 248),
+            liveSignal = rgb(45, 212, 191),
+            liveSignalSoft = argb(30, 45, 212, 191),
+            metricChipBg = argb(20, 255, 255, 255),
+            metricChipBorder = argb(34, 255, 255, 255),
+            metricChipText = rgb(160, 173, 192),
+            ambientGlow = argb(64, 99, 102, 241),
         )
 
         fun light(): UiPalette = UiPalette(
@@ -107,6 +132,14 @@ data class UiPalette(
             statusSuccess = rgb(22, 163, 74),
             statusWarning = rgb(217, 119, 6),
             statusError = rgb(220, 38, 38),
+            accentGradientStart = rgb(79, 70, 229),
+            accentGradientEnd = rgb(14, 165, 233),
+            liveSignal = rgb(13, 148, 136),
+            liveSignalSoft = argb(24, 13, 148, 136),
+            metricChipBg = rgb(255, 255, 255),
+            metricChipBorder = argb(24, 15, 23, 42),
+            metricChipText = rgb(71, 85, 105),
+            ambientGlow = argb(44, 79, 70, 229),
         )
 
         fun forMode(isDark: Boolean): UiPalette = if (isDark) dark() else light()

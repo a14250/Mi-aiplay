@@ -640,4 +640,19 @@
     <string name="settings_qs_tile_guide_msg">1. 画面上から下にスワイプしてコントロールセンターを開きます。\n2. 編集ボタンをタップします。\n3. 下のタイル一覧から「CozyTing」をドラッグして追加すると、タップでフローティングカードが開けます。</string>
     <string name="settings_qs_tile_guide_ok">OK</string>
     <string name="settings_qs_tile_preview_btn">カードを今すぐ試す</string>
+    <!-- 2.0 キャスト指標：コーデック / 実ビットレート / 遅延 -->
+    <string name="metrics_codec_value">AAC-LC 48k</string>
+    <string name="metrics_codec_value_default">AAC-LC 48k</string>
+    <string name="metrics_unknown">—</string>
+    <string name="metrics_codec_desc">オーディオコーデック。タップでビットレートを変更</string>
+    <string name="metrics_bitrate_unit">%1$d kbps</string>
+    <string name="metrics_latency_unit">%1$d ms</string>
+    <string name="codec_sheet_title">オーディオコーデック</string>
+    <string name="codec_sheet_fixed_note">MiPlay は AAC-LC / 48 kHz / ステレオ固定です。変更できるのはビットレートのみです。</string>
+    <string name="codec_sheet_bitrate_label">ビットレート</string>
+    <string name="codec_sheet_bitrate_128">128 kbps · 省データ</string>
+    <string name="codec_sheet_bitrate_192">192 kbps · バランス</string>
+    <string name="codec_sheet_bitrate_256">256 kbps · 既定の高音質</string>
+    <string name="codec_sheet_apply_hint">次回のキャスト開始時に反映されます。現在のセッションは元のままです。</string>
+    <string name="theme_toggle_desc">ダーク / ライトを切り替え</string>
 </resources>

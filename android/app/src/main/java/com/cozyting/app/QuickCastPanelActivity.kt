@@ -57,6 +57,7 @@ import com.cozyting.app.compat.QuickSettingsTileCompat
 import com.cozyting.app.diag.AppLog
 import com.cozyting.app.ui.AppLocaleManager
 import com.cozyting.app.ui.HardwareVolumeKeyController
+import com.cozyting.app.ui.CastMetricsBar
 import com.cozyting.app.ui.NowPlayingCardController
 import com.cozyting.app.ui.PrefsCastSettingsStore
 import com.cozyting.app.ui.UiComponents
@@ -100,6 +101,7 @@ class QuickCastPanelActivity : Activity() {
     private lateinit var scrimView: FrameLayout
     private lateinit var cardView: LinearLayout
     private lateinit var nowPlayingCard: NowPlayingCardController
+    private lateinit var metricsBar: CastMetricsBar
     private lateinit var volumeBar: UiComponents.VolumeGuardSeekBar
     private lateinit var volumePctView: TextView
     private lateinit var deviceCountView: TextView
@@ -447,6 +449,16 @@ class QuickCastPanelActivity : Activity() {
             addView(openAppBtn)
         }
         card.addView(topSection)
+
+        // 技术指标（紧凑版）：协议 / 实时码率 / 延迟；悬浮卡只读，不改码率
+        metricsBar = CastMetricsBar(this, palette, compact = true)
+        card.addView(
+            metricsBar,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ).apply { topMargin = dp(2) },
+        )
 
         // 2. 总音量条（与 MainActivity volRow 布局一致，收紧垂直留白）
         val volRow = LinearLayout(this).apply {
@@ -1403,6 +1415,9 @@ class QuickCastPanelActivity : Activity() {
     private fun updateLatencyAndSubtitleIndicators(stats: JSONObject?) {
         val failed = CastService.lastFailMessage.isNotBlank()
         val isCasting = (CastService.running.get() && !stopRequested) || castRequested
+        if (::metricsBar.isInitialized) {
+            runCatching { metricsBar.update(isCasting && !failed, stats) }
+        }
         val receivers = stats?.optJSONArray("receivers")
         latencyIndicators.forEach { (deviceId, views) ->
             val device = routeState.devices.firstOrNull { it.id == deviceId }

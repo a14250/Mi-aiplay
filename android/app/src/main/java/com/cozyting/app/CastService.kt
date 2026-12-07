@@ -17,6 +17,7 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
+import android.os.SystemClock
 import com.cozyting.app.diag.AppLog
 import com.cozyting.app.capture.AndroidPackageIdentityLookup
 import com.cozyting.app.capture.AudioCaptureBackend
@@ -110,6 +111,10 @@ class CastService : Service() {
 
         @Volatile var handle = 0L
         @Volatile var lastStats: String = ""
+        /** 实时上行码率（kbps），由各接收端 `bytes_written` 每秒增量做 EMA 平滑得出；空闲为 0。 */
+        @Volatile var liveBitrateKbps: Int = 0
+        /** 当前会话实际生效的编码码率档位（kbps），供界面展示协议徽标。 */
+        @Volatile var configuredBitrateKbps: Int = AacEncoder.DEFAULT_BITRATE_KBPS
         @Volatile var lastEvent: String = "空闲"
         @Volatile var paused = false
         @Volatile var source = "silent"
@@ -692,6 +697,39 @@ class CastService : Service() {
 
     private var statsTick = 0
 
+    /** 码率采样的上一次总字节数与时刻（仅统计循环线程读写）。 */
+    private var bitrateSampleBytes = 0L
+    private var bitrateSampleAtMs = 0L
+
+    /**
+     * 实时码率估计：汇总所有存活接收端的 `bytes_written`，按两次采样的字节差 / 时间窗换算 kbps，
+     * 再做 1/4 权重 EMA 抑制每秒抖动。总字节回退（重连/重建会话）或间隔过长时只重新基准，不产出伪值。
+     */
+    private fun sampleLiveBitrate(rawStats: String) {
+        val root = JSONObject(rawStats)
+        var total = 0L
+        val receivers = root.optJSONArray("receivers")
+        if (receivers != null) {
+            for (i in 0 until receivers.length()) {
+                val r = receivers.optJSONObject(i) ?: continue
+                if (!r.isNull("error") && r.optString("error").isNotBlank()) continue
+                total += r.optLong("bytes_written", 0L)
+            }
+        }
+        val now = SystemClock.elapsedRealtime()
+        val prevBytes = bitrateSampleBytes
+        val prevAt = bitrateSampleAtMs
+        bitrateSampleBytes = total
+        bitrateSampleAtMs = now
+        if (prevAt <= 0L || now - prevAt > 5_000L || total < prevBytes) {
+            if (total == 0L) liveBitrateKbps = 0
+            return
+        }
+        val dtMs = (now - prevAt).coerceAtLeast(1L)
+        val kbps = (((total - prevBytes) * 8) / dtMs).toInt()
+        liveBitrateKbps = if (liveBitrateKbps <= 0) kbps else (liveBitrateKbps * 3 + kbps) / 4
+    }
+
     private fun statsLoop() {
         main.post(object : Runnable {
             override fun run() {
@@ -702,6 +740,7 @@ class CastService : Service() {
                     val rawStats = NativeBridge.stats(h)
                     if (!running.get() || handle != h) return@bg
                     lastStats = rawStats
+                    runCatching { sampleLiveBitrate(rawStats) }
                     AppLog.i(TAG, "STATS pushed=$pushed dropped=$dropped " + lastStats)
                     runCatching {
                         val lat = JSONObject(lastStats).optJSONObject("latency")
@@ -1061,13 +1100,17 @@ class CastService : Service() {
         val enc = if (reuseEncoder && encoder != null) {
             encoder!!
         } else {
-            AacEncoder { au ->
-                val h = handle
-                if (h != 0L) {
-                    if (NativeBridge.pushAac(h, au) == 0) pushed++ else dropped++
-                }
-            }.also { encoder = it }
+            AacEncoder(
+                bitrateKbps = settingsStore.encoderBitrateKbps,
+                onAu = { au ->
+                    val h = handle
+                    if (h != 0L) {
+                        if (NativeBridge.pushAac(h, au) == 0) pushed++ else dropped++
+                    }
+                },
+            ).also { encoder = it }
         }
+        configuredBitrateKbps = enc.bitrateKbps
 
         pcmBlocks.set(0)
         pcmPeak = 0
@@ -1154,6 +1197,9 @@ class CastService : Service() {
 
     private fun stopCast() {
         if (!running.getAndSet(false)) return
+        liveBitrateKbps = 0
+        bitrateSampleBytes = 0L
+        bitrateSampleAtMs = 0L
         event("停止投送并清理资源")
         switchingToPackage = null
         hotSwitchFeedback.set("")

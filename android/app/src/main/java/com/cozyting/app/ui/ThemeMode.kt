@@ -91,6 +91,15 @@ class PrefsCastSettingsStore(context: Context) {
         get() = prefs.getInt(KEY_DELAY_MS, 0).coerceAtLeast(0)
         set(value) = prefs.edit().putInt(KEY_DELAY_MS, value.coerceAtLeast(0)).apply()
 
+    /**
+     * AAC-LC 编码码率档位（kbps）。
+     * MiPlay 协议本身固定 AAC-LC / 48 kHz / 立体声，可调的只有码率：128 / 192 / 256（默认）。
+     * 改动在下一次开始投送时生效，避免运行期热换编码器造成音频断流。
+     */
+    var encoderBitrateKbps: Int
+        get() = prefs.getInt(KEY_ENCODER_BITRATE, DEFAULT_ENCODER_BITRATE).coerceIn(96, 320)
+        set(value) = prefs.edit().putInt(KEY_ENCODER_BITRATE, value.coerceIn(96, 320)).apply()
+
     /** "" (自动) | "single_room" | "multi_room" | "stereo" */
     var refFunction: String
         get() = prefs.getString(KEY_REF_FUNC, "").orEmpty()
@@ -239,6 +248,11 @@ class PrefsCastSettingsStore(context: Context) {
         private const val KEY_SHOW_ALL = "show_all_discovered"
         private const val KEY_SOURCE_MODE = "source_mode"
         private const val KEY_DELAY_MS = "delay_ms"
+        private const val KEY_ENCODER_BITRATE = "encoder_bitrate_kbps"
+        private const val DEFAULT_ENCODER_BITRATE = 256
+        const val ENCODER_BITRATE_128 = 128
+        const val ENCODER_BITRATE_192 = 192
+        const val ENCODER_BITRATE_256 = 256
         private const val KEY_REF_FUNC = "ref_function"
         private const val KEY_AUTH_MODE = "auth_mode"
         private const val KEY_CAPTURE_ENGINE = "capture_engine_mode"

@@ -43,6 +43,7 @@ import android.widget.ProgressBar
 import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.TextView
+import android.widget.Toast
 import com.cozyting.app.capture.AndroidLaunchableApps
 import com.cozyting.app.capture.AndroidPackageIdentityLookup
 import com.cozyting.app.capture.AutoSourceSelectionPolicy
@@ -77,11 +78,13 @@ import com.cozyting.app.ui.AppLocaleManager
 import com.cozyting.app.ui.HardwareVolumeKeyController
 import com.cozyting.app.ui.LatencyModePreset
 import com.cozyting.app.ui.LatencyModeSelection
+import com.cozyting.app.ui.CastMetricsBar
 import com.cozyting.app.ui.LatencyModeTone
 import com.cozyting.app.ui.LinearDragReorderController
 import com.cozyting.app.ui.NowPlayingCardController
 import com.cozyting.app.ui.PrefsCastSettingsStore
 import com.cozyting.app.ui.ThemeMode
+import com.cozyting.app.ui.ThemeTransition
 import com.cozyting.app.ui.UiComponents
 import com.cozyting.app.ui.UiIconCache
 import com.cozyting.app.ui.UiPalette
@@ -117,6 +120,9 @@ class MainActivity : Activity() {
     private lateinit var bgArt: ImageView
     private lateinit var headerStatusDot: View
     private lateinit var headerStatusLabel: TextView
+    private lateinit var metricsBar: CastMetricsBar
+    private var themeToggleBtn: View? = null
+    private var codecPopup: PopupWindow? = null
     private lateinit var latencyPill: LinearLayout
     private lateinit var latencyPillIcon: ImageView
     private lateinit var latencyPillLabel: TextView
@@ -401,7 +407,8 @@ class MainActivity : Activity() {
         }
         val wantDark = settingsStore.isDark(this)
         if (wantDark != lastRenderedDark) {
-            buildUi()
+            // 从设置页返回导致主题变化：同样走过场，锚点回退到顶栏快切按钮位置
+            ThemeTransition.run(this, themeToggleBtn) { buildUi() }
         }
         refreshTargetFromStore()
         VolumeSafetyGuard.syncToNative(settingsStore.volumeGuardPolicy())
@@ -736,6 +743,8 @@ class MainActivity : Activity() {
         sharedUidConsentDialog = null
         runCatching { quickTileDialog?.dismiss() }
         quickTileDialog = null
+        runCatching { codecPopup?.dismiss() }
+        codecPopup = null
         val isDark = settingsStore.isDark(this)
         lastRenderedDark = isDark
         palette = UiPalette.forMode(isDark)
@@ -870,6 +879,26 @@ class MainActivity : Activity() {
             addView(settingsBtn)
             addView(settingsUpdateBadge)
         }
+        // —— 明暗快切（以按钮为锚点做圆形揭示换肤，详见 ThemeTransition） ——
+        val themeToggle = UiComponents.iconCircleButton(
+            context = this,
+            palette = palette,
+            iconRes = if (palette.isDark) R.drawable.ic_ui_sun else R.drawable.ic_ui_moon,
+            contentDesc = getString(R.string.theme_toggle_desc),
+            sizeDp = 32,
+            iconDp = 16,
+        ) {}.apply {
+            layoutParams = LinearLayout.LayoutParams(dp(32), dp(32)).apply { marginEnd = dp(8) }
+            setOnClickListener { v ->
+                val target = ThemeMode.quickToggleTarget(palette.isDark)
+                ThemeTransition.run(this@MainActivity, v) {
+                    settingsStore.themeMode = target
+                    buildUi()
+                }
+            }
+        }
+        themeToggleBtn = themeToggle
+        topBar.addView(themeToggle)
         topBar.addView(settingsWrap)
         content.addView(topBar)
 
@@ -977,6 +1006,22 @@ class MainActivity : Activity() {
             },
         )
         mainCard.addView(nowPlayingCard.rootView)
+
+        // —— 2.1 投送技术指标：编解码协议（可点开切换码率）/ 实时码率 / 端到端延迟 ——
+        metricsBar = CastMetricsBar(this, palette)
+        runCatching {
+            metricsBar.onCodecClick = { anchor -> showCodecSheet(anchor) }
+        }
+        mainCard.addView(
+            metricsBar,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ).apply {
+                topMargin = dp(2)
+                bottomMargin = dp(2)
+            },
+        )
 
         // —— 总音量条（带实时百分比与安全上限刻度，拖动时增量更新音箱行不整表重建；跨过安全上限时弹窗二次确认） ——
         val volRow = LinearLayout(this).apply {
@@ -1358,6 +1403,102 @@ class MainActivity : Activity() {
         latencyPillLabel.text = sel.capsuleLabel(this)
         latencyPillLabel.setTextColor(fg)
         latencyPillChevron.setColorFilter(fg)
+    }
+
+    /** 编解码规格弹层：协议固定 AAC-LC / 48 kHz，可切换 128 / 192 / 256 kbps 三档码率。 */
+    private fun showCodecSheet(anchor: View) {
+        if (codecPopup?.isShowing == true) {
+            codecPopup?.dismiss()
+            return
+        }
+        val current = settingsStore.encoderBitrateKbps
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = UiComponents.roundedDrawable(
+                fillColor = latencyPopupSolidBg(),
+                radiusPx = dpf(18f),
+                strokeColor = palette.panelBorder,
+                strokeWidthPx = dp(1).coerceAtLeast(1),
+            )
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            elevation = dpf(14f)
+        }
+        panel.addView(
+            TextView(this).apply {
+                text = getString(R.string.codec_sheet_title)
+                textSize = 13f
+                setTypeface(null, Typeface.BOLD)
+                setTextColor(palette.textPrimary)
+            },
+        )
+        panel.addView(
+            TextView(this).apply {
+                text = getString(R.string.codec_sheet_fixed_note)
+                textSize = 11f
+                setTextColor(palette.textSecondary)
+                setPadding(0, dp(4), 0, dp(8))
+            },
+        )
+        val options = listOf(
+            PrefsCastSettingsStore.ENCODER_BITRATE_128 to R.string.codec_sheet_bitrate_128,
+            PrefsCastSettingsStore.ENCODER_BITRATE_192 to R.string.codec_sheet_bitrate_192,
+            PrefsCastSettingsStore.ENCODER_BITRATE_256 to R.string.codec_sheet_bitrate_256,
+        )
+        options.forEach { (kbps, labelRes) ->
+            val active = current == kbps
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(10), 0, dp(10), 0)
+                layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(40))
+                background = UiComponents.rippleSurface(
+                    fillColor = if (active) palette.accentSoftBg else Color.TRANSPARENT,
+                    radiusPx = dpf(12f),
+                    rippleColor = palette.ripple,
+                )
+                isClickable = true
+                isFocusable = true
+                addView(
+                    TextView(this@MainActivity).apply {
+                        text = getString(labelRes)
+                        textSize = 13f
+                        setTypeface(null, if (active) Typeface.BOLD else Typeface.NORMAL)
+                        setTextColor(if (active) palette.accentBright else palette.textPrimary)
+                        layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                    },
+                )
+                if (active) {
+                    addView(
+                        ImageView(this@MainActivity).apply {
+                            setImageResource(R.drawable.ic_ui_check)
+                            setColorFilter(palette.accentBright)
+                            layoutParams = LinearLayout.LayoutParams(dp(16), dp(16))
+                        },
+                    )
+                }
+                setOnClickListener {
+                    settingsStore.encoderBitrateKbps = kbps
+                    runCatching { codecPopup?.dismiss() }
+                    codecPopup = null
+                    if (::metricsBar.isInitialized) {
+                        metricsBar.update(
+                            CastService.running.get(),
+                            runCatching { JSONObject(CastService.lastStats) }.getOrNull(),
+                        )
+                    }
+                    Toast.makeText(this@MainActivity, getString(R.string.codec_sheet_apply_hint), Toast.LENGTH_SHORT).show()
+                }
+            }
+            panel.addView(row)
+        }
+        val popup = PopupWindow(panel, dp(264), ViewGroup.LayoutParams.WRAP_CONTENT, true).apply {
+            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            isOutsideTouchable = true
+            elevation = dpf(14f)
+            setOnDismissListener { if (codecPopup === this) codecPopup = null }
+        }
+        codecPopup = popup
+        popup.showAtLocation(window.decorView, Gravity.CENTER, 0, 0)
     }
 
     private fun showLatencyModeDropdown(anchor: View) {
@@ -3268,6 +3409,9 @@ class MainActivity : Activity() {
     private fun updateLatencyAndSubtitleIndicators(stats: JSONObject?) {
         val failed = CastService.lastFailMessage.isNotBlank()
         val isCasting = (CastService.running.get() && !stopRequested) || castRequested
+        if (::metricsBar.isInitialized) {
+            runCatching { metricsBar.update(CastService.running.get() && failed.not(), stats) }
+        }
         val receivers = stats?.optJSONArray("receivers")
         latencyIndicators.forEach { (deviceId, views) ->
             val device = routeState.devices.firstOrNull { it.id == deviceId }

@@ -6,6 +6,16 @@
 
 ## [Unreleased]
 
+### Added
+- **明暗快切按钮与主题过渡**：顶栏新增太阳/月亮快切，换肤以按钮为圆心做 480ms 圆形揭示（`ThemeTransition`，`PathInterpolator(0.22,0,0,1)`，可点击中断；系统动画时长为 0 时完全跳过）。从设置页返回导致的主题变化走同一过渡。
+- **投送技术指标条**（主界面 + 悬浮快捷卡）：`AAC-LC 48k` · 实时码率（kbps，由各接收端 `bytes_written` 每秒增量 EMA 平滑）· 端到端延迟（ms，优先 `latency.e2e_est_ms`）。缺失显示「—」，不伪造 0。
+- **编码码率可调**：点协议胶囊弹出「音频编码」弹层，可在 128 / 192 / 256 kbps 三档切换（持久化到 `PrefsCastSettingsStore`，下一次开始投送生效）。协议本身由 MiPlay 固定 AAC-LC / 48 kHz / 立体声，弹层内有明确说明。
+- **语义色扩展**：`accentGradientStart/End`、`liveSignal(+Soft)`、`metricChipBg/Border/Text`、`ambientGlow`，Android `UiPalette` 与 `design/tokens.json` 同步（tokens 1.2.0）。
+
+### Changed
+- `AacEncoder` 支持 `bitrateKbps` 参数（默认 256，范围 96–320），采样率/声道/Profile 保持不变以免破坏 MiPlay 协商。
+- `CastService` 新增 `liveBitrateKbps` / `configuredBitrateKbps` 只读快照与 1s 统计采样；停止投送时归零。
+
 ---
 
 ## [0.9.14] - 2026-12-01

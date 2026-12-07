@@ -640,4 +640,19 @@
     <string name="settings_qs_tile_guide_msg">1. 从屏幕顶部下拉打开系统控制中心（快捷开关面板）；\n2. 点击右上角或底部的「编辑」按钮；\n3. 在下方可用磁贴中找到「窝爱听」并拖入常用区，之后点一下即可直接弹出悬浮控制卡。</string>
     <string name="settings_qs_tile_guide_ok">知道了</string>
     <string name="settings_qs_tile_preview_btn">立即试弹悬浮卡</string>
+    <!-- 2.0 投送技术指标：编解码协议 / 实时码率 / 延迟 -->
+    <string name="metrics_codec_value">AAC-LC 48k</string>
+    <string name="metrics_codec_value_default">AAC-LC 48k</string>
+    <string name="metrics_unknown">—</string>
+    <string name="metrics_codec_desc">音频编码规格，点击可切换码率</string>
+    <string name="metrics_bitrate_unit">%1$d kbps</string>
+    <string name="metrics_latency_unit">%1$d ms</string>
+    <string name="codec_sheet_title">音频编码</string>
+    <string name="codec_sheet_fixed_note">MiPlay 协议固定为 AAC-LC / 48 kHz / 立体声；可调的是码率档位。</string>
+    <string name="codec_sheet_bitrate_label">码率档位</string>
+    <string name="codec_sheet_bitrate_128">128 kbps · 省流量</string>
+    <string name="codec_sheet_bitrate_192">192 kbps · 均衡</string>
+    <string name="codec_sheet_bitrate_256">256 kbps · 默认高保真</string>
+    <string name="codec_sheet_apply_hint">下一次开始投送时生效；当前会话保持原码率。</string>
+    <string name="theme_toggle_desc">切换深色 / 浅色</string>
 </resources>

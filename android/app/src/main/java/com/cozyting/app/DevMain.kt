@@ -41,7 +41,7 @@ object DevMain {
         var feeder: Thread? = null
         if (!silent) {
             var pushed = 0; var dropped = 0
-            enc = AacEncoder { au -> if (NativeBridge.pushAac(h, au) == 0) pushed++ else dropped++ }
+            enc = AacEncoder(onAu = { au -> if (NativeBridge.pushAac(h, au) == 0) pushed++ else dropped++ })
             val pcm = ByteArray(1024 * 4)
             feeder = Thread {
                 val t0 = System.nanoTime(); var n = 0L
