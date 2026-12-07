@@ -340,6 +340,17 @@ class SettingsActivity : Activity() {
             setPadding(dp(4), dp(8), dp(4), dp(2))
         }
         castCard.addView(castMonitorHint)
+        castCard.addView(
+            UiComponents.switchRow(
+                context = this,
+                palette = palette,
+                title = getString(R.string.settings_stereo_pair_title),
+                subtitle = getString(R.string.settings_stereo_pair_sub),
+                initialChecked = settingsStore.stereoPairEnabled,
+            ) { checked ->
+                settingsStore.stereoPairEnabled = checked
+            },
+        )
         castCard.addView(spacer(6))
 
         buildVolumeGuardSection(castCard)

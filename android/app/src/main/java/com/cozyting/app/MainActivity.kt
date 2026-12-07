@@ -1,6 +1,7 @@
 package com.cozyting.app
 
 import android.Manifest
+import android.app.AlertDialog
 import android.animation.ObjectAnimator
 import android.app.Activity
 import android.app.Dialog
@@ -123,6 +124,8 @@ class MainActivity : Activity() {
     private lateinit var latencyPill: LinearLayout
     private lateinit var latencyPillIcon: ImageView
     private lateinit var latencyPillLabel: TextView
+    private lateinit var localOutputPill: LinearLayout
+    private lateinit var localOutputPillLabel: TextView
     private lateinit var latencyPillChevron: ImageView
     private var latencyPopup: PopupWindow? = null
     private var latencyDetailsDialog: Dialog? = null
@@ -805,6 +808,28 @@ class MainActivity : Activity() {
         updateLatencyCapsuleUi()
         topBar.addView(latencyPill)
 
+        // —— 手机同步出声（首页直达，运行期热切换，不中断投送） ——
+        localOutputPillLabel = TextView(this).apply {
+            textSize = 11.5f
+            setTypeface(null, Typeface.BOLD)
+            maxLines = 1
+        }
+        localOutputPill = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            isClickable = true
+            isFocusable = true
+            setPadding(dp(11), 0, dp(11), 0)
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                dp(32),
+            ).apply { marginEnd = dp(8) }
+            addView(localOutputPillLabel)
+            setOnClickListener { showLocalMonitorPicker() }
+        }
+        updateLocalOutputPill()
+        topBar.addView(localOutputPill)
+
         val settingsBtn = UiComponents.iconCircleButton(this, palette, R.drawable.ic_ui_settings, getString(R.string.title_settings)) {
             startActivityForResult(Intent(this, SettingsActivity::class.java), REQ_SETTINGS)
         }
@@ -1267,6 +1292,67 @@ class MainActivity : Activity() {
         latencyPillLabel.setTextColor(fg)
         latencyPillChevron.setColorFilter(fg)
     }
+
+    /** 首页「手机输出」胶囊：显示当前档位；点开即改并立刻下发到运行中的服务，投送不中断。 */
+    private fun updateLocalOutputPill() {
+        if (!::localOutputPill.isInitialized) return
+        val mode = settingsStore.localMonitorMode
+        val on = mode != PrefsCastSettingsStore.LOCAL_MONITOR_OFF
+        val label = when (mode) {
+            PrefsCastSettingsStore.LOCAL_MONITOR_FULL -> getString(R.string.home_local_output_full)
+            PrefsCastSettingsStore.LOCAL_MONITOR_LOW -> getString(R.string.home_local_output_low)
+            else -> getString(R.string.home_local_output_off)
+        }
+        val (fill, stroke, fg) = if (on) {
+            Triple(palette.accentSoftBg, palette.accentBright, palette.accentBright)
+        } else {
+            Triple(palette.panelBg, palette.panelBorder, palette.textSecondary)
+        }
+        localOutputPill.background = UiComponents.rippleSurface(
+            fillColor = fill,
+            radiusPx = dpf(999f),
+            rippleColor = palette.ripple,
+            strokeColor = stroke,
+            strokeWidthPx = dp(1).coerceAtLeast(1),
+        )
+        localOutputPillLabel.text = label
+        localOutputPillLabel.setTextColor(fg)
+    }
+
+    private fun showLocalMonitorPicker() {
+        val labels = arrayOf(
+            getString(R.string.settings_local_monitor_off),
+            getString(R.string.settings_local_monitor_full),
+            getString(R.string.settings_local_monitor_low),
+        )
+        AlertDialog.Builder(this)
+            .setTitle(R.string.home_local_output_title)
+            .setSingleChoiceItems(labels, settingsStore.localMonitorMode) { d, which ->
+                applyLocalMonitorMode(which)
+                d.dismiss()
+            }
+            .setNegativeButton(R.string.common_cancel, null)
+            .show()
+    }
+
+    /** 实时生效：先落偏好，再让服务在当前投送里原地开关 AudioTrack，不重连音箱。 */
+    private fun applyLocalMonitorMode(mode: Int) {
+        settingsStore.localMonitorMode = mode
+        updateLocalOutputPill()
+        if (!castRequested) return
+        val i = Intent(this, CastService::class.java)
+            .setAction(CastService.ACTION_SET_LOCAL_MONITOR)
+            .putExtra(CastService.EXTRA_LOCAL_MONITOR_MODE, mode)
+        runCatching { startService(i) }
+    }
+
+    /** 立体声组：前两台音箱分别取左/右声道；不足两台或未开启时返回空串（不下发）。 */
+    private fun stereoSpecFor(ids: Collection<String>): String =
+        if (settingsStore.stereoPairEnabled && ids.size >= 2) {
+            ids.toList().take(2).mapIndexed { idx, id -> "$id:${idx + 1}" }.joinToString(",")
+        } else {
+            ""
+        }
 
     /** 编解码规格弹层：协议固定 AAC-LC / 48 kHz，可切换 128 / 192 / 256 kbps 三档码率。 */
     private fun showCodecSheet(anchor: View) {
@@ -2262,6 +2348,7 @@ class MainActivity : Activity() {
             .putExtra(CastService.EXTRA_VOLUME_CONFIRMED, masterVolumeConfirmedHigh)
             .putExtra(CastService.EXTRA_REF, settingsStore.refFunction)
             .putExtra(CastService.EXTRA_AUTH, AuthModeResolve.coerceMode(settingsStore.authMode))
+            .putExtra(CastService.EXTRA_STEREO, stereoSpecFor(speakerIds))
             .putExtra(
                 CastService.EXTRA_LOCAL_MUTE_POLICY,
                 if (settingsStore.keepLocalOutput) "keep_local" else "global_mute",

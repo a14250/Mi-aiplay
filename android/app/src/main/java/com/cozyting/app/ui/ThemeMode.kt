@@ -107,6 +107,11 @@ class PrefsCastSettingsStore(context: Context) {
         get() = prefs.getInt(KEY_LOCAL_MONITOR, LOCAL_MONITOR_OFF).coerceIn(0, 2)
         set(value) = prefs.edit().putInt(KEY_LOCAL_MONITOR, value.coerceIn(0, 2)).apply()
 
+    /** 立体声组：把所选的前两台音箱分别设为左/右声道（各自取一侧，实时同步由同一路流保证）。 */
+    var stereoPairEnabled: Boolean
+        get() = prefs.getBoolean(KEY_STEREO_PAIR, false)
+        set(value) = prefs.edit().putBoolean(KEY_STEREO_PAIR, value).apply()
+
     /** 本机监听电平（%），默认 70。 */
     var localMonitorLevel: Int
         get() = prefs.getInt(KEY_LOCAL_MONITOR_LEVEL, 70).coerceIn(20, 100)
@@ -227,6 +232,7 @@ class PrefsCastSettingsStore(context: Context) {
         private const val KEY_DELAY_MS = "delay_ms"
         private const val KEY_ENCODER_BITRATE = "encoder_bitrate_kbps"
         private const val KEY_LOCAL_MONITOR = "local_monitor_mode"
+        private const val KEY_STEREO_PAIR = "stereo_pair_enabled"
         private const val KEY_LOCAL_MONITOR_LEVEL = "local_monitor_level"
         const val LOCAL_MONITOR_OFF = 0
         const val LOCAL_MONITOR_FULL = 1

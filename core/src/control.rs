@@ -529,6 +529,32 @@ impl ControlSession {
         Ok(r)
     }
 
+    /// 下发立体声对声道（0=中置/立体声，1=左，2=右）并等待同序号 ACK。
+    /// 仅用于「两台音箱各自取一侧」的立体声组；失败由调用方决定是否回退全轨。
+    pub fn set_channel_wait_ack(&mut self, ch: u8, timeout: Duration) -> Result<Option<u8>> {
+        let w = self.runtime_writer();
+        let seq = w.write(c::SET_CHANNEL, vec![ch])?;
+        let deadline = std::time::Instant::now() + timeout;
+        let mut result = None;
+        while std::time::Instant::now() < deadline {
+            let f = match self.read_frame() {
+                Ok(f) => f,
+                Err(e) => { log::warn!("set-channel read ended: {e}"); break; }
+            };
+            match f.command {
+                c::NOTIFY => self.absorb_notify(&f),
+                c::HEARTBEAT => w.write_with_seq(Frame::empty(c::HEARTBEAT_ACK, f.sequence))?,
+                c::SET_CHANNEL_ACK if f.sequence == seq => {
+                    log::info!("SetChannel ACK seq {} payload {:02x?}", f.sequence, f.payload);
+                    result = Some(ch);
+                    break;
+                }
+                _ => log::debug!("set-channel: ignoring {:#06x}/{}", f.command, f.sequence),
+            }
+        }
+        Ok(result)
+    }
+
     /// 在**已建立的长连接**上发 SetVolume 并等待同序号 ACK（不关闭连接）。
     /// 供「先静音/预调音量再投送」使用：把原来「建连→SetVolume→CLOSE→再建连」的两次
     /// bootstrap 合并成一次，握手时间约减半（safety 认证链尤其明显）。

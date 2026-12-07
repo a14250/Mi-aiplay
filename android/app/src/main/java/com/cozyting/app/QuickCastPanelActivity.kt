@@ -1136,6 +1136,14 @@ class QuickCastPanelActivity : Activity() {
             .putExtra(CastService.EXTRA_REF, settingsStore.refFunction)
             .putExtra(CastService.EXTRA_AUTH, AuthModeResolve.coerceMode(settingsStore.authMode))
             .putExtra(
+                CastService.EXTRA_STEREO,
+                if (settingsStore.stereoPairEnabled && speakerIds.size >= 2) {
+                    speakerIds.take(2).mapIndexed { idx, id -> "$id:${idx + 1}" }.joinToString(",")
+                } else {
+                    ""
+                },
+            )
+            .putExtra(
                 CastService.EXTRA_LOCAL_MUTE_POLICY,
                 if (settingsStore.keepLocalOutput) "keep_local" else "global_mute",
             )

@@ -175,6 +175,17 @@ mod android {
     }
 
     #[no_mangle]
+    pub extern "system" fn Java_com_cozyting_app_NativeBridge_setStereoChannels(
+        mut env: JNIEnv,
+        _c: JClass,
+        h: jlong,
+        spec: JString,
+    ) -> jint {
+        let spec = jstr(&mut env, &spec);
+        engine::set_stereo_channels(h, &spec)
+    }
+
+    #[no_mangle]
     pub extern "system" fn Java_com_cozyting_app_NativeBridge_pushAac(
         env: JNIEnv,
         _c: JClass,

@@ -145,6 +145,8 @@ pub struct CastConfig {
     /// 8899 认证链路：Legacy（明文挑战应答）/ Safety（SafetyAuth 互验后全加密）/
     /// Auto（先尝试明文，引导失败再换新连接走 Safety）。
     pub auth: AuthMode,
+    /// 立体声组：各音箱的声道（1=左，2=右）。缺省则不下发（音箱按自身设置工作）。
+    pub channels: std::collections::HashMap<Ipv4Addr, u8>,
 }
 
 impl Default for CastConfig {
@@ -157,6 +159,7 @@ impl Default for CastConfig {
             heartbeat_timeout: Duration::from_secs(15),
             auto_reconnect: true,
             auth: AuthMode::Auto,
+            channels: std::collections::HashMap::new(),
         }
     }
 }
@@ -225,6 +228,8 @@ pub fn connect_bootstrapped(ip: Ipv4Addr, id: &SourceIdentity, mode: AuthMode) -
 
 #[derive(Clone, Debug, Default)]
 pub struct ReceiverStats {
+    /// 立体声组下发的声道（1=左，2=右）；None 表示未参与。
+    pub stereo_channel: Option<u8>,
     pub auth: String,
     /// GetDeviceInfo 里的 channel 字段（center/left/right）。
     pub device_channel: Option<String>,
@@ -740,6 +745,19 @@ fn connect_receiver(
                     "[{ip}] premute volume quantized: requested {v}, receiver reports {now} (within tolerance)"
                 );
             }
+        }
+    }
+    // 立体声组：先告诉这台音箱「你只取左/右」，再 Open。下不到就按音箱自身设置继续（全轨），不失败。
+    if let Some(&ch) = cfg.channels.get(&ip) {
+        phase(&format!("SetChannel {ch}（立体声组）"));
+        match ctl.set_channel_wait_ack(ch, Duration::from_millis(1200)) {
+            Ok(Some(_)) => log::info!("[{ip}] SetChannel {ch} acked"),
+            Ok(None) => log::warn!("[{ip}] SetChannel {ch} 无 ACK，音箱可能不支持，按全轨继续"),
+            Err(e) => log::warn!("[{ip}] SetChannel {ch} 发送失败: {e}，按全轨继续"),
+        }
+        {
+            let mut s = stats.lock().unwrap();
+            s.stereo_channel = Some(ch);
         }
     }
     phase(&format!("preparePlayback + SetPlaySource ref={}", cfg.identity.ref_function));

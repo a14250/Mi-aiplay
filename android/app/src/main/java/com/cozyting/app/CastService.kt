@@ -87,6 +87,11 @@ class CastService : Service() {
         const val EXTRA_PREMUTE = "premute"
         const val EXTRA_REF = "ref_function"
         const val EXTRA_AUTH = "auth"
+        /** 立体声组声道：`ip:1,ip:2`（1 左 / 2 右），空串或缺失表示不下发。 */
+        const val EXTRA_STEREO = "stereo_channels"
+        /** 运行期切换手机本机出声（不中断投送）。 */
+        const val ACTION_SET_LOCAL_MONITOR = "com.cozyting.app.SET_LOCAL_MONITOR"
+        const val EXTRA_LOCAL_MONITOR_MODE = "local_monitor_mode"
         const val EXTRA_PROJ_CODE = "proj_code"
         const val EXTRA_PROJ_DATA = "proj_data"
         const val EXTRA_VOLUME = "volume"
@@ -300,6 +305,8 @@ class CastService : Service() {
     private var encoder: AacEncoder? = null
     /** 手机本机同步出声（全轨 / 2.1 低频单元），旁路采集 PCM，不依赖 native 层。 */
     private var localMonitor: LocalMonitorOutput? = null
+    /** 本次投送实际使用的起播延迟（手机本机出声做垫片对齐要用同一个值）。 */
+    @Volatile private var activeDelayMs: Int = 0
     private val captureLock = Any()
     private val pcmBlocks = AtomicInteger(0)
     private var pcmPeak = 0
@@ -380,6 +387,22 @@ class CastService : Service() {
                     val res = NativeBridge.queueSetVolumeChecked(h, ip, v, confirmed)
                     event("协调音量(${ip.ifEmpty { "全组" }}, $v, confirmed=$confirmed): $res")
                     QuickSettingsTileCompat.requestListeningState(this)
+                }
+                return START_NOT_STICKY
+            }
+            ACTION_SET_LOCAL_MONITOR -> {
+                val mode = intent?.getIntExtra(EXTRA_LOCAL_MONITOR_MODE, settingsStore.localMonitorMode)
+                    ?: settingsStore.localMonitorMode
+                settingsStore.localMonitorMode = mode
+                val h = handle
+                if (h != 0L && running.get()) {
+                    stopLocalMonitor()
+                    if (mode != PrefsCastSettingsStore.LOCAL_MONITOR_OFF) {
+                        startLocalMonitorIfEnabled(activeDelayMs)
+                        event("手机同步出声已热切换（投送未中断）")
+                    } else {
+                        event("手机同步出声已关闭（投送未中断）")
+                    }
                 }
                 return START_NOT_STICKY
             }
@@ -588,6 +611,7 @@ class CastService : Service() {
 
         val reqDelay = intent?.getIntExtra(EXTRA_DELAY, 0) ?: 0
         val delay = if (reqDelay > 0) reqDelay else autoDelayMs(this)
+        activeDelayMs = delay
         val premute = intent?.getIntExtra(EXTRA_PREMUTE, 0) ?: 0
         val volumeConfirmed = intent?.getBooleanExtra(EXTRA_VOLUME_CONFIRMED, false) ?: false
         val speakerVolumesMap = linkedMapOf<String, Int>()
@@ -615,6 +639,11 @@ class CastService : Service() {
             event("auth_mode_requested=$authReq (${AuthModeResolve.label(authReq)})")
             NativeBridge.setAuthMode(authReq)
             VolumeSafetyGuard.syncToNative(settingsStore.volumeGuardPolicy())
+            val stereoSpec = intent?.getStringExtra(EXTRA_STEREO).orEmpty()
+            if (stereoSpec.isNotBlank()) {
+                val n = NativeBridge.setStereoChannels(sessionHandle, stereoSpec)
+                event("立体声组声道下发：$stereoSpec（命中 $n 台）")
+            }
             val tConnectStart = SystemClock.elapsedRealtime()
             val connectJson: () -> String = {
                 NativeBridge.connectWithVolumeConfirm(

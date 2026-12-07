@@ -80,6 +80,8 @@ object NativeBridge {
     @JvmStatic external fun delayForFrequency(mhz: Int): Int
     /** 0=auto（明文失败回退 Safety）1=legacy 2=safety，影响之后的 connect。 */
     @JvmStatic external fun setAuthMode(mode: Int)
+    /** 立体声组：spec 形如 "192.168.1.10:1,192.168.1.11:2"（1=左 2=右），须在 connect 之前调用。 */
+    @JvmStatic external fun setStereoChannels(handle: Long, spec: String): Int
     /** 切歌/换音源：丢弃旧缓冲，重锚时间线并对所有音箱重发 TIME_OFFSET。 */
     @JvmStatic external fun switchSource(handle: Long): String
     /** 运行期热更新播放缓冲延迟（delayMs <= 0 按频段自动；清缓冲并广播新 TIME_OFFSET，无需重连）。 */

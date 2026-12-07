@@ -664,4 +664,10 @@
     <string name="settings_local_monitor_full">フルミックス</string>
     <string name="settings_local_monitor_low">低域 .1</string>
     <string name="settings_local_monitor_status">現在：%1$s（次回のキャストから有効、遅延は自動整列）</string>
+    <string name="home_local_output_title">スマホ出力</string>
+    <string name="home_local_output_off">スマホ · オフ</string>
+    <string name="home_local_output_full">スマホ · フル</string>
+    <string name="home_local_output_low">スマホ · 低域</string>
+    <string name="settings_stereo_pair_title">ステレオペア（左右チャンネル）</string>
+    <string name="settings_stereo_pair_sub">選択した先頭2台を左右に割り当て、同一ステレオストリームから各々が片側を再生するため同期が崩れません。ACK が無い場合はフルミックスに戻ります</string>
 </resources>

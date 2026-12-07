@@ -84,6 +84,8 @@ pub struct Engine {
     stopped: AtomicBool,
     last_error: Mutex<String>,
     coord: Mutex<CoordState>,
+    /// 立体声组声道分配（ip → 1 左 / 2 右），由 Kotlin 在 connect 之前下发。
+    channels: Mutex<HashMap<Ipv4Addr, u8>>,
 }
 
 fn engine(handle: i64) -> Option<Arc<Engine>> {
@@ -320,10 +322,30 @@ pub fn create(silent: bool) -> i64 {
         stopped: AtomicBool::new(false),
         last_error: Mutex::new(String::new()),
         coord: Mutex::new(CoordState::default()),
+        channels: Mutex::new(HashMap::new()),
     });
     let id = NEXT_HANDLE.fetch_add(1, Ordering::Relaxed);
     engines().lock().unwrap().insert(id, eng);
     id
+}
+
+/// 立体声组：设置各音箱声道路由。spec 形如 `192.168.1.10:1,192.168.1.11:2`（1=左，2=右，0=中置）。
+/// 必须在 connect 之前调用；返回生效条数。空串表示清除（回到各音箱自身设置）。
+pub fn set_stereo_channels(handle: i64, spec: &str) -> i32 {
+    let Some(e) = engine(handle) else { return -1 };
+    let mut map = HashMap::new();
+    for part in spec.split(',') {
+        let mut it = part.split(':');
+        let (Some(ip), Some(ch)) = (it.next(), it.next()) else { continue };
+        let (Ok(ip), Ok(ch)) = (ip.trim().parse::<Ipv4Addr>(), ch.trim().parse::<u8>()) else { continue };
+        if ch <= 2 {
+            map.insert(ip, ch);
+        }
+    }
+    log::info!("set_stereo_channels -> {:?}", map);
+    let n = map.len() as i32;
+    *e.channels.lock().unwrap() = map;
+    n
 }
 
 pub fn connect(
@@ -402,7 +424,7 @@ pub fn connect_with_volume_confirmed(
         id.ref_function,
         id.source_name.len()
     );
-    let cfg = CastConfig {
+    let mut cfg = CastConfig {
         identity: id,
         playback_delay_us: delay_us,
         premute: effective_premute,
@@ -413,6 +435,7 @@ pub fn connect_with_volume_confirmed(
     let Some(e) = engine(handle) else {
         return err_json("no engine");
     };
+    cfg.channels = e.channels.lock().unwrap().clone();
     if e.stopped.load(Ordering::SeqCst) {
         return err_json("stopped");
     }
