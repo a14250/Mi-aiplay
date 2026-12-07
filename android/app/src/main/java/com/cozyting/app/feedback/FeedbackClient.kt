@@ -1,4 +1,4 @@
-package com.cozyting.app.update
+package com.cozyting.app.feedback
 
 import com.cozyting.app.diag.DeviceEnvInfo
 import org.json.JSONArray
@@ -41,7 +41,7 @@ object FeedbackClient {
     }
 
     fun submit(payload: Payload): Result {
-        if (!UpdateConfig.isAllowedHttpsUrl(UpdateConfig.FEEDBACK_API_URL)) {
+        if (!FeedbackConfig.isAllowedHttpsUrl(FeedbackConfig.FEEDBACK_API_URL)) {
             return Result.Err("invalid feedback url")
         }
         val env = payload.env
@@ -61,11 +61,11 @@ object FeedbackClient {
             .put("build_display", env.buildDisplay)
             .put("android_release", env.androidRelease)
             .put("android_sdk", env.androidSdk)
-            .put("logs", payload.logs?.take(UpdateConfig.MAX_FEEDBACK_LOG_CHARS) ?: JSONObject.NULL)
+            .put("logs", payload.logs?.take(FeedbackConfig.MAX_FEEDBACK_LOG_CHARS) ?: JSONObject.NULL)
 
         if (payload.media.isNotEmpty()) {
             val arr = JSONArray()
-            payload.media.take(UpdateConfig.MAX_FEEDBACK_MEDIA_ITEMS).forEach { item ->
+            payload.media.take(FeedbackConfig.MAX_FEEDBACK_MEDIA_ITEMS).forEach { item ->
                 arr.put(
                     JSONObject()
                         .put("content_type", item.contentType)
@@ -79,14 +79,14 @@ object FeedbackClient {
 
         var conn: HttpURLConnection? = null
         return try {
-            conn = (URL(UpdateConfig.FEEDBACK_API_URL).openConnection() as HttpURLConnection).apply {
+            conn = (URL(FeedbackConfig.FEEDBACK_API_URL).openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"
-                connectTimeout = UpdateConfig.CONNECT_TIMEOUT_MS
-                readTimeout = UpdateConfig.FEEDBACK_READ_TIMEOUT_MS
+                connectTimeout = FeedbackConfig.CONNECT_TIMEOUT_MS
+                readTimeout = FeedbackConfig.FEEDBACK_READ_TIMEOUT_MS
                 doOutput = true
                 setRequestProperty("Content-Type", "application/json; charset=utf-8")
                 setRequestProperty("Accept", "application/json")
-                setRequestProperty("User-Agent", UpdateConfig.USER_AGENT)
+                setRequestProperty("User-Agent", FeedbackConfig.USER_AGENT)
                 setFixedLengthStreamingMode(body.size)
             }
             conn.outputStream.use { it.write(body) }

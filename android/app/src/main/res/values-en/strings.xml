@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- App & Manifest -->
-    <string name="app_name">CozyTing</string>
-    <string name="app_brand_name">CozyTing</string>
+    <string name="app_name">AirPlay</string>
+    <string name="app_brand_name">AirPlay</string>
     <string name="notification_listener_label">CozyTing · Now Playing</string>
     <string name="wireless_pairing_accessibility_label">CozyTing · Wireless Pairing Helper</string>
     <string name="wireless_pairing_accessibility_desc">Used only during first-time Wireless Debugging pairing: shows a floating 6-digit keypad over the system Wireless Debugging screen and automatically reads the pairing code dialog to complete local pairing. Sleeps automatically once paired and collects no personal data.</string>
@@ -655,4 +655,7 @@
     <string name="codec_sheet_bitrate_256">256 kbps · default hi-fi</string>
     <string name="codec_sheet_apply_hint">Applies from the next cast session; the current session keeps its bitrate.</string>
     <string name="theme_toggle_desc">Switch dark / light</string>
+    <string name="about_version_label">Version</string>
+    <string name="about_license_label">License</string>
+    <string name="about_license_value">AGPL-3.0</string>
 </resources>

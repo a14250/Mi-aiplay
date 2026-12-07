@@ -1,4 +1,4 @@
-package com.cozyting.app.update
+package com.cozyting.app.feedback
 
 import android.content.Context
 import android.graphics.Bitmap

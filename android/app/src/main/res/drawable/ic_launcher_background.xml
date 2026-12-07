@@ -1,11 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 窝爱听（CozyTing）Adaptive Icon 背景（浅色版：暖燕麦奶油底） -->
+<!-- AirPlay 风格 Adaptive Icon 背景：深夜蓝渐变，衬托白色投送符 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <path
-        android:fillColor="#FDF4E6"
-        android:pathData="M0,0h108v108h-108z" />
+    <path android:pathData="M0,0h108v108h-108z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="0"
+                android:startY="0"
+                android:endX="108"
+                android:endY="108">
+                <item android:offset="0" android:color="#FF101A2E" />
+                <item android:offset="0.55" android:color="#FF1B2C4B" />
+                <item android:offset="1" android:color="#FF2A4C8F" />
+            </gradient>
+        </aapt:attr>
+    </path>
 </vector>

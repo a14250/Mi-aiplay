@@ -50,12 +50,6 @@ import com.cozyting.app.ui.ThemeMode
 import com.cozyting.app.ui.UiComponents
 import com.cozyting.app.ui.UiPalette
 import com.cozyting.app.ui.VolumeSafetyGuard
-import com.cozyting.app.update.AppUpdateManager
-import com.cozyting.app.update.UpdateChannel
-import com.cozyting.app.update.UpdateCheckState
-import com.cozyting.app.update.UpdateConfig
-import com.cozyting.app.update.UpdateDecisionStatus
-import com.cozyting.app.update.UpdateDialogController
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -87,11 +81,6 @@ class SettingsActivity : Activity() {
     private var feedbackDialog: Dialog? = null
     private var devicesChanged = false
     private var triggerDiscover = false
-    private val updateListener: (UpdateCheckState) -> Unit = {
-        if (!isFinishing && !isDestroyed) {
-            renderUi()
-        }
-    }
 
     private val probeTicker = object : Runnable {
         override fun run() {
@@ -115,7 +104,6 @@ class SettingsActivity : Activity() {
         settingsStore = PrefsCastSettingsStore(this)
         deviceStore = PrefsDiscoveredDeviceStore(this)
         targetStore = PrefsTargetAppStore(this)
-        AppUpdateManager.addListener(updateListener)
         renderUi()
         if (BuildConfig.IS_ACCEPTANCE) main.postDelayed(probeTicker, 1000)
     }
@@ -126,7 +114,6 @@ class SettingsActivity : Activity() {
     }
 
     override fun onDestroy() {
-        AppUpdateManager.removeListener(updateListener)
         main.removeCallbacks(probeTicker)
         runCatching { quickTileDialog?.dismiss() }
         runCatching { feedbackDialog?.dismiss() }
@@ -178,10 +165,6 @@ class SettingsActivity : Activity() {
         )
         root.addView(topBar)
 
-        // —— 顶部：问题反馈（最优先可达） ——
-        val feedbackCard = UiComponents.panelCard(this, palette, padDp = 4)
-        feedbackCard.addView(buildFeedbackEntryRow())
-        root.addView(feedbackCard)
         root.addView(spacer(12))
 
         // —— 关于与更新 ——
@@ -1252,13 +1235,8 @@ class SettingsActivity : Activity() {
         }
     }
 
+    /** 关于入口（精简版）：只展示版本与入口，不再内联检查更新/通道/日志外链。 */
     private fun buildAboutAndUpdateCard(card: LinearLayout) {
-        val state = AppUpdateManager.state
-        val displayVer = AppUpdateManager.currentDisplayVersion()
-        val readyDecision = (state as? UpdateCheckState.Ready)?.decision
-        val hasNew = readyDecision?.hasNewerVersion == true
-        val isChecking = state is UpdateCheckState.Checking
-
         card.setPadding(dp(14), dp(4), dp(14), dp(4))
         val aboutRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -1275,87 +1253,25 @@ class SettingsActivity : Activity() {
                 startActivity(Intent(this@SettingsActivity, AboutActivity::class.java))
             }
         }
-        val meta = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
-                marginEnd = dp(8)
-            }
-        }
-        meta.addView(
+        aboutRow.addView(
             TextView(this).apply {
                 text = getString(R.string.title_about)
                 textSize = 14f
                 setTypeface(null, Typeface.BOLD)
                 setTextColor(palette.textPrimary)
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    marginEnd = dp(8)
+                }
             },
         )
-        meta.addView(
+        aboutRow.addView(
             TextView(this).apply {
-                text = AboutActivity.formatUpdateSubtitle(this@SettingsActivity, settingsStore, state)
-                textSize = 11.5f
-                setTextColor(
-                    when {
-                        state is UpdateCheckState.Failed -> palette.statusWarning
-                        hasNew -> palette.accentBright
-                        else -> palette.textSecondary
-                    },
-                )
-                setPadding(0, dp(2), 0, 0)
+                text = "v" + BuildConfig.VERSION_NAME
+                textSize = 12f
+                setTextColor(palette.textSecondary)
+                setPadding(0, 0, dp(6), 0)
             },
         )
-        aboutRow.addView(meta)
-
-        when {
-            isChecking -> {
-                aboutRow.addView(
-                    UiComponents.pillBadge(
-                        this,
-                        palette.accentSoftBg,
-                        palette.accentBright,
-                        getString(R.string.settings_update_pill_checking),
-                    ).apply {
-                        layoutParams = LinearLayout.LayoutParams(
-                            ViewGroup.LayoutParams.WRAP_CONTENT,
-                            ViewGroup.LayoutParams.WRAP_CONTENT,
-                        ).apply { marginEnd = dp(4) }
-                    },
-                )
-            }
-            hasNew -> {
-                val dotSize = dp(7)
-                aboutRow.addView(
-                    View(this).apply {
-                        background = UiComponents.roundedDrawable(palette.accentBright, dotSize / 2f)
-                        layoutParams = LinearLayout.LayoutParams(dotSize, dotSize).apply {
-                            marginEnd = dp(6)
-                        }
-                    },
-                )
-                aboutRow.addView(
-                    UiComponents.pillBadge(
-                        this,
-                        palette.accent,
-                        Color.WHITE,
-                        readyDecision!!.latestTag.ifBlank { "v${readyDecision.latestVersion}" },
-                    ).apply {
-                        layoutParams = LinearLayout.LayoutParams(
-                            ViewGroup.LayoutParams.WRAP_CONTENT,
-                            ViewGroup.LayoutParams.WRAP_CONTENT,
-                        ).apply { marginEnd = dp(4) }
-                    },
-                )
-            }
-            else -> {
-                aboutRow.addView(
-                    TextView(this).apply {
-                        text = "v$displayVer"
-                        textSize = 12f
-                        setTextColor(palette.textSecondary)
-                        setPadding(0, 0, dp(4), 0)
-                    },
-                )
-            }
-        }
         aboutRow.addView(
             ImageView(this).apply {
                 setImageResource(R.drawable.ic_ui_chevron_right)

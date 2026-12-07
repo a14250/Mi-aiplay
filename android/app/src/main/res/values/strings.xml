@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- App & Manifest -->
-    <string name="app_name">窝爱听</string>
-    <string name="app_brand_name">窝爱听</string>
+    <string name="app_name">AirPlay</string>
+    <string name="app_brand_name">AirPlay</string>
     <string name="notification_listener_label">窝爱听 · 正在播放读取</string>
     <string name="wireless_pairing_accessibility_label">窝爱听 · 无线调试自动配对助手</string>
     <string name="wireless_pairing_accessibility_desc">仅在首次开启无线调试无感采集配对期间使用：用于在系统「无线调试」页面顶部展示 6 位配对码浮动数字键盘，并自动读取配对码弹窗完成本机配对；配对完成后自动休眠，不收集任何个人数据。</string>
@@ -655,4 +655,7 @@
     <string name="codec_sheet_bitrate_256">256 kbps · 默认高保真</string>
     <string name="codec_sheet_apply_hint">下一次开始投送时生效；当前会话保持原码率。</string>
     <string name="theme_toggle_desc">切换深色 / 浅色</string>
+    <string name="about_version_label">版本</string>
+    <string name="about_license_label">许可证</string>
+    <string name="about_license_value">AGPL-3.0</string>
 </resources>

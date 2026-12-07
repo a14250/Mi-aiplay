@@ -32,7 +32,7 @@ android {
     namespace = "com.cozyting.app"
     compileSdk = 36
     defaultConfig {
-        applicationId = "com.cozyting.app"
+        applicationId = "com.airplay.app"
         minSdk = 29
         targetSdk = 36
         versionCode = 40
@@ -40,7 +40,6 @@ android {
         ndk { abiFilters += listOf("arm64-v8a") }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("boolean", "IS_ACCEPTANCE", "false")
-        buildConfigField("boolean", "ENABLE_SPONSOR_ENTRY", "true")
     }
 
     signingConfigs {
@@ -76,7 +75,7 @@ android {
         }
         create("acceptance") {
             dimension = "channel"
-            applicationId = "com.cozyting.app.acceptance"
+            applicationId = "com.airplay.app.acceptance"
             versionNameSuffix = "-acceptance"
             buildConfigField("boolean", "IS_ACCEPTANCE", "true")
             val acceptanceSigning = signingConfigs.getByName("acceptance")

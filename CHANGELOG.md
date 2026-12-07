@@ -6,6 +6,15 @@
 
 ## [Unreleased]
 
+### Removed
+- **更新模块整体下线**：删除 `update/` 全部实现（更新检查、APK 下载与校验、更新弹窗、changelog 渲染、HTTP/模型层、`update.json` 配置），主界面更新角标/轻提示条、设置页检查更新与通道开关、关于页版本检查一并移除；`PrefsCastSettingsStore` 里相关偏好（自动检查/通道/跳过版本/横幅关闭/ETag/清单缓存）同步清理。
+- **作者与赞助信息下线**：删除 `SponsorDialogController` 与赞助入口、`ENABLE_SPONSOR_ENTRY` 构建开关、关于页发布页外链；依赖原作者反馈网关的「问题反馈」入口一并隐藏（`feedback/` 模块保留但网关地址为空，不再向外部服务器发请求）。
+- 关于页改为只读信息页：仅保留版本、许可证（AGPL-3.0）与纯局域网声明。
+
+### Changed
+- **应用 ID 改为 `com.airplay.app`**（acceptance 变体 `com.airplay.app.acceptance`），启动器名称与品牌名统一为 `AirPlay`。内部 Kotlin 命名空间仍为 `com.cozyting.app`——Rust `libcozyting_core.so` 的 JNI 符号按 `Java_com_cozyting_app_NativeBridge_*` 静态导出，改包路径需同步改 Rust 符号并重编，故本次仅改对外包名，保证原生库可直接复用。
+- **图标重绘为 AirPlay 投送符**：`ic_launcher_foreground` / `ic_launcher_monochrome` 改为「屏幕轮廓（底边中央留缺口）+ 向上三角」，背景改为深夜蓝渐变；几何居中于 108dp 自适应安全区，任意裁切不切主体。
+
 ### Added
 - **明暗快切按钮与主题过渡**：顶栏新增太阳/月亮快切，换肤以按钮为圆心做 480ms 圆形揭示（`ThemeTransition`，`PathInterpolator(0.22,0,0,1)`，可点击中断；系统动画时长为 0 时完全跳过）。从设置页返回导致的主题变化走同一过渡。
 - **投送技术指标条**（主界面 + 悬浮快捷卡）：`AAC-LC 48k` · 实时码率（kbps，由各接收端 `bytes_written` 每秒增量 EMA 平滑）· 端到端延迟（ms，优先 `latency.e2e_est_ms`）。缺失显示「—」，不伪造 0。

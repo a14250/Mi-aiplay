@@ -26,9 +26,9 @@ import android.widget.Toast
 import com.cozyting.app.R
 import com.cozyting.app.diag.AppLog
 import com.cozyting.app.diag.DeviceEnvInfo
-import com.cozyting.app.update.FeedbackClient
-import com.cozyting.app.update.FeedbackMediaEncoder
-import com.cozyting.app.update.UpdateConfig
+import com.cozyting.app.feedback.FeedbackClient
+import com.cozyting.app.feedback.FeedbackMediaEncoder
+import com.cozyting.app.feedback.FeedbackConfig
 import java.util.concurrent.Executors
 
 /**
@@ -200,7 +200,7 @@ object FeedbackDialogController {
             TextView(activity).apply {
                 text = activity.getString(
                     R.string.feedback_screenshots_label,
-                    UpdateConfig.MAX_FEEDBACK_MEDIA_ITEMS,
+                    FeedbackConfig.MAX_FEEDBACK_MEDIA_ITEMS,
                 )
                 textSize = 12.5f
                 setTypeface(null, Typeface.BOLD)
@@ -275,7 +275,7 @@ object FeedbackDialogController {
                 )
                 mediaRow.addView(wrap)
             }
-            if (pickedImages.size < UpdateConfig.MAX_FEEDBACK_MEDIA_ITEMS) {
+            if (pickedImages.size < FeedbackConfig.MAX_FEEDBACK_MEDIA_ITEMS) {
                 val add = TextView(activity).apply {
                     text = "+"
                     textSize = 22f
@@ -292,7 +292,7 @@ object FeedbackDialogController {
                     isFocusable = true
                     contentDescription = activity.getString(R.string.feedback_screenshots_add)
                     setOnClickListener {
-                        val remain = UpdateConfig.MAX_FEEDBACK_MEDIA_ITEMS - pickedImages.size
+                        val remain = FeedbackConfig.MAX_FEEDBACK_MEDIA_ITEMS - pickedImages.size
                         if (remain > 0) onRequestPickImages(remain)
                     }
                 }
@@ -303,7 +303,7 @@ object FeedbackDialogController {
 
         val localDelivery: (List<Uri>) -> Unit = delivery@{ uris ->
             if (activity.isFinishing || activity.isDestroyed || !dialog.isShowing) return@delivery
-            val remain = UpdateConfig.MAX_FEEDBACK_MEDIA_ITEMS - pickedImages.size
+            val remain = FeedbackConfig.MAX_FEEDBACK_MEDIA_ITEMS - pickedImages.size
             if (remain <= 0) return@delivery
             val accepted = uris.filter { uri ->
                 pickedImages.none { it.uri == uri }
@@ -429,7 +429,7 @@ object FeedbackDialogController {
                                 base
                             }
                             Toast.makeText(activity, status.text, Toast.LENGTH_SHORT).show()
-                            result.htmlUrl?.takeIf { UpdateConfig.isAllowedHttpsUrl(it) }?.let { url ->
+                            result.htmlUrl?.takeIf { FeedbackConfig.isAllowedHttpsUrl(it) }?.let { url ->
                                 runCatching {
                                     activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
                                 }
