@@ -27,7 +27,7 @@ class AppLocaleAndI18nContractTest {
 
         AppLocaleManager.saveSelectedLanguage(app, AppLanguage.ZH_CN)
         val zhCtx = AppLocaleManager.wrapContext(app)
-        assertEquals("窝爱听", zhCtx.getString(R.string.app_brand_name))
+        assertEquals("AirPlay", zhCtx.getString(R.string.app_brand_name))
         assertEquals("设置", zhCtx.getString(R.string.title_settings))
 
         AppLocaleManager.saveSelectedLanguage(app, AppLanguage.EN)

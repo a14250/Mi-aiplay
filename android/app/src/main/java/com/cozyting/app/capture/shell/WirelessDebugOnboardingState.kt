@@ -117,7 +117,7 @@ data class WirelessDebugOnboardingState(
                 step3Title = "开启「无障碍自动配对」（推荐）",
                 step3DetailEnabled = "已开启无障碍自动配对：无需悬浮窗权限，在系统「无线调试」PIN 码页顶部直接显示悬浮数字键盘，并自动读取 6 位配对码完成秒配",
                 step3DetailSkipped = "已跳过无障碍，将使用「通知栏横幅」手动输入配对码（若未看到输入按钮，请长按通知展开输入框）；也可随时重新开启自动识别",
-                step3DetailTodo = "无需开启悬浮窗权限！开启「窝爱听 · 无线调试自动配对助手」后，可在系统设置 PIN 码页同屏显示悬浮数字键盘（不被系统隐藏）并自动读取 6 位配对码秒配；配对完成后自动休眠",
+                step3DetailTodo = "无需开启悬浮窗权限！开启「AirPlay · 无线调试自动配对助手」后，可在系统设置 PIN 码页同屏显示悬浮数字键盘（不被系统隐藏）并自动读取 6 位配对码秒配；配对完成后自动休眠",
                 step3BadgeRecommended = "推荐 · 免手输",
                 step3BadgeSkipped = "已跳过",
                 step3ActionEnable = "去开启无障碍（推荐）",

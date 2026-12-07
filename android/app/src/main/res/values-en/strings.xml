@@ -3,8 +3,8 @@
     <!-- App & Manifest -->
     <string name="app_name">AirPlay</string>
     <string name="app_brand_name">AirPlay</string>
-    <string name="notification_listener_label">CozyTing · Now Playing</string>
-    <string name="wireless_pairing_accessibility_label">CozyTing · Wireless Pairing Helper</string>
+    <string name="notification_listener_label">AirPlay · Now Playing</string>
+    <string name="wireless_pairing_accessibility_label">AirPlay · Wireless Pairing Helper</string>
     <string name="wireless_pairing_accessibility_desc">Used only during first-time Wireless Debugging pairing: shows a floating 6-digit keypad over the system Wireless Debugging screen and automatically reads the pairing code dialog to complete local pairing. Sleeps automatically once paired and collects no personal data.</string>
     <string name="title_app_picker">Audio Sources</string>
     <string name="title_settings">Settings</string>
@@ -239,7 +239,7 @@
     <string name="settings_local_probe_started">Local filter probe started</string>
 
     <string name="settings_section_about">About &amp; Updates</string>
-    <string name="title_about">About CozyTing</string>
+    <string name="title_about">About AirPlay</string>
     <string name="about_check_updates_title">Check for Updates</string>
     <string name="about_beta_updates_title">Receive Beta Updates</string>
     <string name="about_beta_updates_sub">Get early access to preview (RC) builds before stable release</string>
@@ -247,7 +247,7 @@
     <string name="about_feedback_sub">Bugs / compatibility / ideas · one-tap GitHub Issues</string>
     <string name="about_releases_title">Releases &amp; Changelog</string>
     <string name="about_releases_sub">GitHub Releases · AGPL-3.0</string>
-    <string name="about_sponsor_title">Support CozyTing</string>
+    <string name="about_sponsor_title">Support AirPlay</string>
     <string name="about_sponsor_sub" formatted="false">Buy the author a warm drink · 100% free &amp; optional</string>
     <string name="feedback_dialog_title">Send Feedback</string>
     <string name="feedback_dialog_desc">Fill everything in the app. Network is used only when you tap Submit; an edge gateway opens a public GitHub Issue for you. Screenshots and logs are optional.</string>
@@ -276,7 +276,7 @@
     <string name="feedback_failed">Submit failed: %1$s</string>
     <string name="feedback_desc_too_short">Please add a bit more detail (about 8+ characters)</string>
     <string name="sponsor_dialog_title">Buy the Author a Warm Drink</string>
-    <string name="sponsor_dialog_desc" formatted="false">CozyTing is 100% free, open-source, and pure-LAN with no paywalls or locked features. If it brings your Xiaomi / XiaoAi speakers back to life, a voluntary tip helps keep development going.</string>
+    <string name="sponsor_dialog_desc" formatted="false">AirPlay is 100% free, open-source, and pure-LAN with no paywalls or locked features. If it brings your Xiaomi / XiaoAi speakers back to life, a voluntary tip helps keep development going.</string>
     <string name="sponsor_btn_alipay_direct">Open in Alipay</string>
     <string name="sponsor_qr_wechat">WeChat Pay Tip</string>
     <string name="sponsor_qr_alipay">Alipay QR</string>
@@ -355,7 +355,7 @@
     <string name="update_changelog_sec_removed">Removed</string>
     <string name="update_changelog_sec_security">Security</string>
     <string name="update_fallback_empty_notes">This release includes improvements and stability fixes. Visit the Release page for full details.</string>
-    <string name="update_dialog_need_install_perm">Allow CozyTing to install unknown apps in system settings, then return and tap Install Now.</string>
+    <string name="update_dialog_need_install_perm">Allow AirPlay to install unknown apps in system settings, then return and tap Install Now.</string>
     <string name="update_dialog_btn_install_after_perm">Allowed, Install Now</string>
     <string name="update_dialog_err_open_installer">Could not open system installer. Please download via browser below.</string>
     <string name="update_dialog_btn_download_install">Download &amp; Install</string>
@@ -404,12 +404,12 @@
     <string name="guide_feedback_a11y_skipped">Accessibility skipped: enter the 6-digit code via the notification banner (long-press notification if collapsed)</string>
     <string name="guide_manual_collapse">Hide Manual</string>
     <string name="guide_manual_expand">Manual Entry</string>
-    <string name="guide_manual_hint">Tip: Open CozyTing in split-screen or floating window beside Settings to type the port and 6-digit code directly:</string>
+    <string name="guide_manual_hint">Tip: Open AirPlay in split-screen or floating window beside Settings to type the port and 6-digit code directly:</string>
     <string name="guide_manual_port_hint">Port</string>
     <string name="guide_manual_pin_hint">6-digit code</string>
     <string name="guide_manual_pair_btn">Pair</string>
     <string name="guide_tips_title">FAQ &amp; Reboot Recovery</string>
-    <string name="guide_tip_1">• Why Accessibility instead of Overlay: Android 12+ / HyperOS hides regular overlays on Wireless Debugging screens. Enabling the CozyTing Pairing Helper shows a top keypad without overlay permission and auto-reads the 6-digit code.</string>
+    <string name="guide_tip_1">• Why Accessibility instead of Overlay: Android 12+ / HyperOS hides regular overlays on Wireless Debugging screens. Enabling the AirPlay Pairing Helper shows a top keypad without overlay permission and auto-reads the 6-digit code.</string>
     <string name="guide_tip_2">• Notification Fallback: Without Accessibility, open \"Pair device with pairing code\", pull down the shade, and tap \"Enter 6-digit code\" (long-press or swipe down the notification if collapsed).</string>
     <string name="guide_tip_3">• After Reboot: Android turns off Wireless Debugging automatically. Just toggle Wireless Debugging back on—no re-pairing required.</string>
     <string name="guide_tip_4">• Watch Videos Without Interrupting Music: Android 13+ Single-App Silent Cast enables dual-zone audio focus isolation during casting, so short videos will not pause your speaker music.</string>
@@ -439,7 +439,7 @@
     <string name="onboard_step3_title">Enable Auto-Pairing Helper (Recommended)</string>
     <string name="onboard_step3_detail_enabled">Enabled: displays a floating keypad on the Wireless Debugging screen without overlay permission and auto-reads the 6-digit code</string>
     <string name="onboard_step3_detail_skipped">Skipped: you will enter the code via the notification banner (long-press notification if collapsed); you can re-enable anytime</string>
-    <string name="onboard_step3_detail_todo">No overlay permission needed! Enabling CozyTing Wireless Pairing Helper shows a keypad on the PIN screen and auto-reads the 6-digit code, then sleeps automatically</string>
+    <string name="onboard_step3_detail_todo">No overlay permission needed! Enabling AirPlay Wireless Pairing Helper shows a keypad on the PIN screen and auto-reads the 6-digit code, then sleeps automatically</string>
     <string name="onboard_step3_badge_recommended">Recommended</string>
     <string name="onboard_step3_badge_skipped">Skipped</string>
     <string name="onboard_step3_action_enable">Enable Accessibility</string>
@@ -476,7 +476,7 @@
 
     <!-- Pairing Overlay & Notifications -->
     <string name="overlay_title_expanded">Enter 6-Digit Pairing Code</string>
-    <string name="overlay_title_collapsed">CozyTing · Waiting for Code Dialog</string>
+    <string name="overlay_title_collapsed">AirPlay · Waiting for Code Dialog</string>
     <string name="overlay_port_done">Done Port</string>
     <string name="overlay_port_locked">Port %1$d</string>
     <string name="overlay_port_manual">Manual Port</string>
@@ -495,7 +495,7 @@
     <string name="overlay_status_pin_incomplete">Enter all 6 digits (%1$d/6 entered)</string>
     <string name="overlay_status_probing_port">Detecting local Wireless Debugging pairing port…</string>
     <string name="overlay_status_no_port">Port not detected: enter the 5-digit port from the system dialog, then tap Done</string>
-    <string name="overlay_status_success">✓ Paired! Certificate saved, returning to CozyTing…</string>
+    <string name="overlay_status_success">✓ Paired! Certificate saved, returning to AirPlay…</string>
     <string name="overlay_status_fail_retry">%1$s (tap digits to retry)</string>
     <string name="overlay_key_done">Done</string>
     <string name="overlay_key_pair">Pair</string>
@@ -513,10 +513,10 @@
     <string name="pairing_notif_channel_active">Wireless Pairing Input Banner</string>
     <string name="pairing_notif_channel_active_desc">Heads-up 6-digit pairing code input when pairing dialog opens</string>
     <string name="pairing_receiver_no_port">Pairing port not found. Keep \"Pair device with pairing code\" open and retry.</string>
-    <string name="pairing_receiver_saved">Local certificate saved. Return to CozyTing to enable Silent Capture.</string>
+    <string name="pairing_receiver_saved">Local certificate saved. Return to AirPlay to enable Silent Capture.</string>
 
     <!-- Cast Service & Foreground Notification -->
-    <string name="cast_channel_name">CozyTing · Casting Status</string>
+    <string name="cast_channel_name">AirPlay · Casting Status</string>
     <string name="cast_action_pause">Pause</string>
     <string name="cast_action_resume">Resume</string>
     <string name="cast_action_stop">Stop</string>
@@ -564,7 +564,7 @@
     <string name="shell_err_helper_handshake">Silent Capture Helper handshake failed</string>
     <string name="shell_err_helper_no_response">Silent Capture Helper did not respond</string>
     <string name="shell_err_helper_start_failed">Failed to start Silent Capture engine</string>
-    <string name="shell_err_helper_heartbeat_lost">Silent Capture Helper heartbeat lost; casting stopped safely (tip: set CozyTing battery usage to Unrestricted in system settings)</string>
+    <string name="shell_err_helper_heartbeat_lost">Silent Capture Helper heartbeat lost; casting stopped safely (tip: set AirPlay battery usage to Unrestricted in system settings)</string>
     <string name="shell_err_pcm_stream_lost">Silent Capture audio stream interrupted (%1$s); casting stopped safely (tip: set battery usage to Unrestricted)</string>
     <string name="shell_event_helper_reconnecting">Silent Capture Helper disconnected; attempting automatic recovery…</string>
     <string name="shell_event_helper_recovered">Silent Capture Helper recovered automatically; casting continues</string>
@@ -582,7 +582,7 @@
     <string name="log_viewer_filter_core">Core</string>
     <string name="log_viewer_filter_ops">Ops</string>
     <string name="log_viewer_export">Export</string>
-    <string name="log_viewer_export_chooser">Export CozyTing Logs</string>
+    <string name="log_viewer_export_chooser">Export AirPlay Logs</string>
     <string name="log_viewer_export_failed">Failed to export logs</string>
     <string name="log_viewer_copy">Copy</string>
     <string name="log_viewer_copied">Visible logs copied to clipboard</string>
@@ -619,7 +619,7 @@
     <string name="status_banner_dismiss_cd">Dismiss notice</string>
 
     <!-- Quick Settings tile & floating Quick Cast panel -->
-    <string name="qs_tile_label">CozyTing</string>
+    <string name="qs_tile_label">AirPlay</string>
     <string name="qs_tile_sub_idle">Tap to pick speakers</string>
     <string name="qs_tile_sub_casting_fmt">%1$d spk · %2$d%%</string>
     <string name="qs_tile_sub_paused_fmt">%1$d spk · Paused</string>
@@ -634,10 +634,10 @@
     <string name="main_qs_tile_tip_title">Add to Quick Settings</string>
     <string name="main_qs_tile_tip_sub">Swipe down to switch speakers; long-press to open home</string>
     <string name="main_qs_tile_tip_dismiss_cd">Dismiss Quick Settings tip</string>
-    <string name="settings_qs_tile_added">CozyTing has been added to Quick Settings. Swipe down from the top and tap the tile anytime.</string>
-    <string name="settings_qs_tile_already_added">CozyTing is already in your Quick Settings panel. Swipe down and tap it anytime.</string>
+    <string name="settings_qs_tile_added">AirPlay has been added to Quick Settings. Swipe down from the top and tap the tile anytime.</string>
+    <string name="settings_qs_tile_already_added">AirPlay is already in your Quick Settings panel. Swipe down and tap it anytime.</string>
     <string name="settings_qs_tile_guide_title">Add to Quick Settings</string>
-    <string name="settings_qs_tile_guide_msg">1. Swipe down from the top to open Quick Settings;\n2. Tap the Edit (pencil) button;\n3. Drag \"CozyTing\" from the available tiles into your active panel, then tap it anytime to open the floating cast card.</string>
+    <string name="settings_qs_tile_guide_msg">1. Swipe down from the top to open Quick Settings;\n2. Tap the Edit (pencil) button;\n3. Drag \"AirPlay\" from the available tiles into your active panel, then tap it anytime to open the floating cast card.</string>
     <string name="settings_qs_tile_guide_ok">Got it</string>
     <string name="settings_qs_tile_preview_btn">Preview floating card</string>
     <!-- 2.0 cast telemetry: codec / live bitrate / latency -->
@@ -658,4 +658,10 @@
     <string name="about_version_label">Version</string>
     <string name="about_license_label">License</string>
     <string name="about_license_value">AGPL-3.0</string>
+    <string name="settings_local_monitor_title">Phone output</string>
+    <string name="settings_local_monitor_sub">Copy captured audio to the phone speaker: play alongside the speakers, or low frequencies only as a .1 unit for 2.1</string>
+    <string name="settings_local_monitor_off">Off</string>
+    <string name="settings_local_monitor_full">Full mix</string>
+    <string name="settings_local_monitor_low">Bass .1</string>
+    <string name="settings_local_monitor_status">Current: %1$s (applies on next cast, delay auto-aligned with speakers)</string>
 </resources>

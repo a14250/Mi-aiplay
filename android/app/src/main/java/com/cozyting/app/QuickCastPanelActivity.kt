@@ -402,7 +402,7 @@ class QuickCastPanelActivity : Activity() {
         }
         cardView = card
 
-        // 1. 正在播放区（与 MainActivity 100% 共享同一组件，悬浮卡启用紧凑模式）+ 卡片右上角窝爱听主界面圆钮
+        // 1. 正在播放区（与 MainActivity 100% 共享同一组件，悬浮卡启用紧凑模式）+ 卡片右上角AirPlay主界面圆钮
         nowPlayingCard = NowPlayingCardController(
             context = this,
             palette = palette,

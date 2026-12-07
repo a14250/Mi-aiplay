@@ -688,20 +688,9 @@ fn connect_receiver(
 ) -> Result<ReceiverHandle> {
     let phase = |p: &str| { log::info!("[{ip}] {p}"); stats.lock().unwrap().phase = p.to_string(); };
     let use_separate_premute = needs_separate_premute_session(cfg.premute);
-    if use_separate_premute {
-        let v = cfg.premute.unwrap();
-        phase("premute: bootstrap + SetVolume");
-        let (orig, ack) = premute_with(ip, &cfg.identity, v, cfg.auth)?;
-        let mut s = stats.lock().unwrap();
-        if s.volume_original.is_none() { s.volume_original = orig; }
-        s.volume_premute_ack = ack;
-        drop(s);
-        log::info!("[{ip}] premute: original volume {orig:?}, ack {ack:?}");
-        if ack != Some(v) {
-            return Err(Error::Protocol(format!("premute not acknowledged (ack {ack:?}); refusing to stream")));
-        }
-        std::thread::sleep(Duration::from_millis(300));
-    }
+    // 单连接预静音：把「先建连 → SetVolume → CLOSE → 300ms → 再建连」合并成一次引导。
+    // 旧流程等于把整套 8899 bootstrap（含 safety 认证链）做两遍并加固定 300ms，
+    // 是「有时要等十多秒才连上」的主要固定开销；音量语义与时序不变，仍在 Open 之前完成。
     phase(&format!("8899 connect + bootstrap auth_requested={}", cfg.auth.as_str()));
     let (mut ctl, route) = connect_bootstrapped(ip, &cfg.identity, cfg.auth)?;
     let native_ver = if route == "safety" {
@@ -723,6 +712,28 @@ fn connect_receiver(
         s.state = ctl.status.state;
     }
     if use_separate_premute {
+        let v = cfg.premute.unwrap();
+        if ctl.status.volume != Some(v) {
+            let orig = ctl.status.volume;
+            phase(&format!("单连接 premute: SetVolume {v}（原 {orig:?}）"));
+            let ack = ctl.set_volume_wait_ack(v, Duration::from_millis(1200))?;
+            let mut s = stats.lock().unwrap();
+            s.volume_premute_ack = ack;
+            s.volume_now = ack.or(s.volume_now);
+            drop(s);
+            log::info!("[{ip}] premute: original volume {orig:?}, ack {ack:?}");
+            if ack != Some(v) {
+                return Err(Error::Protocol(format!(
+                    "premute not acknowledged (ack {ack:?}); refusing to stream"
+                )));
+            }
+        } else {
+            stats.lock().unwrap().volume_premute_ack = Some(v);
+            log::info!("[{ip}] premute: 音量已是 {v}，跳过 SetVolume");
+        }
+    }
+    if use_separate_premute {
+        // 已在同一条连接内把音量压到 0；这里只做值的复核（含硬件档位量化容差）。
         if let (Some(v), Some(now)) = (cfg.premute, ctl.status.volume) {
             if !check_premute_volume(v, now)? {
                 log::warn!(

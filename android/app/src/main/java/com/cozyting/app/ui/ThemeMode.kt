@@ -99,6 +99,19 @@ class PrefsCastSettingsStore(context: Context) {
         get() = prefs.getInt(KEY_ENCODER_BITRATE, DEFAULT_ENCODER_BITRATE).coerceIn(96, 320)
         set(value) = prefs.edit().putInt(KEY_ENCODER_BITRATE, value.coerceIn(96, 320)).apply()
 
+    /**
+     * 手机本机同步出声：0=关闭，1=全轨（手机+音箱同时出声），2=低频（手机当 .1 单元 → 2.1 声道）。
+     * 旁路采集 PCM 到本机 AudioTrack，不经过 MiPlay，故改动立即生效、无需重连。
+     */
+    var localMonitorMode: Int
+        get() = prefs.getInt(KEY_LOCAL_MONITOR, LOCAL_MONITOR_OFF).coerceIn(0, 2)
+        set(value) = prefs.edit().putInt(KEY_LOCAL_MONITOR, value.coerceIn(0, 2)).apply()
+
+    /** 本机监听电平（%），默认 70。 */
+    var localMonitorLevel: Int
+        get() = prefs.getInt(KEY_LOCAL_MONITOR_LEVEL, 70).coerceIn(20, 100)
+        set(value) = prefs.edit().putInt(KEY_LOCAL_MONITOR_LEVEL, value.coerceIn(20, 100)).apply()
+
     /** "" (自动) | "single_room" | "multi_room" | "stereo" */
     var refFunction: String
         get() = prefs.getString(KEY_REF_FUNC, "").orEmpty()
@@ -213,6 +226,11 @@ class PrefsCastSettingsStore(context: Context) {
         private const val KEY_SOURCE_MODE = "source_mode"
         private const val KEY_DELAY_MS = "delay_ms"
         private const val KEY_ENCODER_BITRATE = "encoder_bitrate_kbps"
+        private const val KEY_LOCAL_MONITOR = "local_monitor_mode"
+        private const val KEY_LOCAL_MONITOR_LEVEL = "local_monitor_level"
+        const val LOCAL_MONITOR_OFF = 0
+        const val LOCAL_MONITOR_FULL = 1
+        const val LOCAL_MONITOR_LOW = 2
         private const val DEFAULT_ENCODER_BITRATE = 256
         const val ENCODER_BITRATE_128 = 128
         const val ENCODER_BITRATE_192 = 192

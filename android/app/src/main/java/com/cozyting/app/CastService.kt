@@ -40,6 +40,7 @@ import com.cozyting.app.cast.AndroidStreamMusicVolume
 import com.cozyting.app.cast.CastNotificationFormatter
 import com.cozyting.app.cast.LocalOutputMute
 import com.cozyting.app.cast.NowPlayingTracker
+import com.cozyting.app.audio.LocalMonitorOutput
 import com.cozyting.app.cast.PrefsDiscoveredDeviceStore
 import com.cozyting.app.compat.AcceptanceAudioDefaults
 import com.cozyting.app.compat.CaptureSelectionLayers
@@ -54,6 +55,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.UUID
+import java.util.concurrent.CompletableFuture
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
@@ -296,6 +298,8 @@ class CastService : Service() {
     private var projection: MediaProjection? = null
     private var captureBackend: AudioCaptureBackend? = null
     private var encoder: AacEncoder? = null
+    /** 手机本机同步出声（全轨 / 2.1 低频单元），旁路采集 PCM，不依赖 native 层。 */
+    private var localMonitor: LocalMonitorOutput? = null
     private val captureLock = Any()
     private val pcmBlocks = AtomicInteger(0)
     private var pcmPeak = 0
@@ -379,8 +383,8 @@ class CastService : Service() {
                 }
                 return START_NOT_STICKY
             }
-            ACTION_PAUSE -> { bg("pause") { paused = true; event("暂停: " + NativeBridge.pause(h)); updateNotification(); QuickSettingsTileCompat.requestListeningState(this) }; return START_NOT_STICKY }
-            ACTION_RESUME -> { bg("resume") { event("恢复: " + NativeBridge.resume(h)); paused = false; updateNotification(); QuickSettingsTileCompat.requestListeningState(this) }; return START_NOT_STICKY }
+            ACTION_PAUSE -> { bg("pause") { paused = true; runCatching { localMonitor?.pause() }; event("暂停: " + NativeBridge.pause(h)); updateNotification(); QuickSettingsTileCompat.requestListeningState(this) }; return START_NOT_STICKY }
+            ACTION_RESUME -> { bg("resume") { event("恢复: " + NativeBridge.resume(h)); paused = false; runCatching { localMonitor?.resume() }; updateNotification(); QuickSettingsTileCompat.requestListeningState(this) }; return START_NOT_STICKY }
             ACTION_ADD -> {
                 val ip = intent.getStringExtra(EXTRA_IP).orEmpty().trim()
                 val reqVol = intent.getIntExtra(EXTRA_VOLUME, -1)
@@ -607,8 +611,41 @@ class CastService : Service() {
         bg("cast-start") {
             val srcLabel = if (source == "app") "app=$targetPackage uid=$captureUid" else "silent"
             event("连接音箱 $ips（source=$srcLabel, delay=${delay}ms${if (reqDelay <= 0) "(自动)" else ""}, 音量=$premute）")
+            val authReq = intent?.getIntExtra(EXTRA_AUTH, 0) ?: 0
+            event("auth_mode_requested=$authReq (${AuthModeResolve.label(authReq)})")
+            NativeBridge.setAuthMode(authReq)
+            VolumeSafetyGuard.syncToNative(settingsStore.volumeGuardPolicy())
+            val tConnectStart = SystemClock.elapsedRealtime()
+            val connectJson: () -> String = {
+                NativeBridge.connectWithVolumeConfirm(
+                    sessionHandle,
+                    ips,
+                    delay,
+                    premute,
+                    premute,
+                    ref,
+                    Build.MODEL ?: "Android",
+                    volumeConfirmed,
+                )
+            }
+            var captureStartMs = 0L
+            val st: String
             if (source == "app") {
+                // 采集初始化（MediaProjection / 无感 Helper 建立）与 8899 握手互不依赖，
+                // 并行跑可避免两段时间串行相加——这是「要等十几秒才连上」的主要成因之一。
+                val fut = CompletableFuture<String>()
+                val connectThread = Thread({
+                    try {
+                        fut.complete(connectJson())
+                    } catch (t: Throwable) {
+                        fut.completeExceptionally(t)
+                    }
+                }, "cast-connect")
+                connectThread.isDaemon = true
+                connectThread.start()
+                val tCaptureStart = SystemClock.elapsedRealtime()
                 val started = synchronized(captureLock) { startCaptureLocked(captureUid, reuseEncoder = false) }
+                captureStartMs = SystemClock.elapsedRealtime() - tCaptureStart
                 if (!started) {
                     if (handle == sessionHandle) {
                         stopCast()
@@ -616,21 +653,16 @@ class CastService : Service() {
                     }
                     return@bg
                 }
+                st = try {
+                    fut.get()
+                } catch (t: Throwable) {
+                    "{\"error\":\"connect failed: ${t.message ?: t}\"}"
+                }
+            } else {
+                st = connectJson()
             }
-            val authReq = intent?.getIntExtra(EXTRA_AUTH, 0) ?: 0
-            event("auth_mode_requested=$authReq (${AuthModeResolve.label(authReq)})")
-            NativeBridge.setAuthMode(authReq)
-            VolumeSafetyGuard.syncToNative(settingsStore.volumeGuardPolicy())
-            val st = NativeBridge.connectWithVolumeConfirm(
-                sessionHandle,
-                ips,
-                delay,
-                premute,
-                premute,
-                ref,
-                Build.MODEL ?: "Android",
-                volumeConfirmed,
-            )
+            val connectMs = SystemClock.elapsedRealtime() - tConnectStart
+            event("连接就绪 ${connectMs}ms（其中采集启动 ${captureStartMs}ms，与握手并行）")
             if (!running.get() || handle != sessionHandle) {
                 return@bg
             }
@@ -644,6 +676,7 @@ class CastService : Service() {
                 }
             }
             lastStats = st
+            startLocalMonitorIfEnabled(delay)
             if (source == "app") {
                 applyLocalMuteForActiveBackend()
                 event(localMuteStatusZh)
@@ -1147,8 +1180,41 @@ class CastService : Service() {
         }
     }
 
+    /** 按设置开启本机同步出声；失败只记事件，不影响投送主链路。 */
+    private fun startLocalMonitorIfEnabled(delayMs: Int) {
+        val modeRaw = settingsStore.localMonitorMode
+        if (modeRaw == PrefsCastSettingsStore.LOCAL_MONITOR_OFF) return
+        val mode = if (modeRaw == PrefsCastSettingsStore.LOCAL_MONITOR_LOW) {
+            LocalMonitorOutput.Mode.LOW
+        } else {
+            LocalMonitorOutput.Mode.FULL
+        }
+        val out = LocalMonitorOutput(level = settingsStore.localMonitorLevel / 100f)
+        val ok = out.start(mode, delayMs)
+        if (ok) {
+            localMonitor = out
+            event(
+                if (mode == LocalMonitorOutput.Mode.LOW) {
+                    "手机本机同步出声：低频单元（2.1 声道），延迟垫片 ${delayMs}ms"
+                } else {
+                    "手机本机同步出声：全轨（手机 + 音箱同时输出），延迟垫片 ${delayMs}ms"
+                },
+            )
+        } else {
+            event("手机本机同步出声启动失败（AudioTrack 不可用），投送不受影响")
+        }
+    }
+
+    private fun stopLocalMonitor() {
+        val m = localMonitor ?: return
+        localMonitor = null
+        runCatching { m.close() }
+    }
+
     private fun onCapturedPcmFrame(enc: AacEncoder, buf: ByteArray, len: Int) {
         if (paused || !running.get()) return
+        // 旁路给手机本机出声（非阻塞写入，缓冲满即丢帧，绝不拖慢编码/采集）
+        localMonitor?.write(buf, len)
         var i = 0
         while (i + 1 < len) {
             val s = (buf[i].toInt() and 0xff) or (buf[i + 1].toInt() shl 8)
@@ -1216,6 +1282,7 @@ class CastService : Service() {
             publishMute(localMute.restore())
         }
         activeMuteHandling = AudioCaptureBackend.LocalMuteHandling.MANAGED_BY_GLOBAL_STREAM_MUTE
+        stopLocalMonitor()
         synchronized(captureLock) {
             stopCaptureOnlyLocked()
             encoder?.release(); encoder = null

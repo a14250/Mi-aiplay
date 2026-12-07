@@ -170,7 +170,7 @@ class SettingsScrollAndSwitchTest {
         // 4) 设置首页「关于与更新」收口为单入口，不再展示已移除的自动检查开关
         val allTexts = collectTexts(activity.window.decorView)
         assertTrue(
-            "设置页底部应展示单入口「关于窝爱听」",
+            "设置页底部应展示单入口「关于 AirPlay」",
             allTexts.contains(activity.getString(R.string.title_about)),
         )
         assertTrue(

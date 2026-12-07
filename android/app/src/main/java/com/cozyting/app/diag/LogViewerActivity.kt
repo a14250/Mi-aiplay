@@ -827,7 +827,7 @@ class LogViewerActivity : Activity() {
             return
         }
         val text = visibleEntries.joinToString("\n") { it.raw }
-        copyText("CozyTing Logs", text, R.string.log_viewer_copied)
+        copyText("AirPlay Logs", text, R.string.log_viewer_copied)
     }
 
     private fun exportAndShareLogs() {
@@ -1063,7 +1063,7 @@ class LogViewerActivity : Activity() {
             }
 
             holder.copyBtn.setOnClickListener {
-                copyText("CozyTing Log Entry", entry.raw, R.string.log_viewer_entry_copied)
+                copyText("AirPlay Log Entry", entry.raw, R.string.log_viewer_entry_copied)
             }
 
             // Event title

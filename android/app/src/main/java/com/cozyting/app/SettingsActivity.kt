@@ -70,6 +70,7 @@ class SettingsActivity : Activity() {
     private lateinit var deviceStore: PrefsDiscoveredDeviceStore
     private lateinit var targetStore: PrefsTargetAppStore
     private lateinit var palette: UiPalette
+    private lateinit var castMonitorHint: TextView
 
     private val main = Handler(Looper.getMainLooper())
     private val scrollHost by lazy(LazyThreadSafetyMode.NONE) { UiComponents.ScrollContentHost(this) }
@@ -282,6 +283,64 @@ class SettingsActivity : Activity() {
                 setPadding(dp(4), dp(6), dp(4), dp(10))
             },
         )
+
+        castCard.addView(spacer(6))
+        castCard.addView(
+            TextView(this).apply {
+                text = getString(R.string.settings_local_monitor_title)
+                textSize = 14f
+                setTypeface(null, android.graphics.Typeface.BOLD)
+                setTextColor(palette.textPrimary)
+                setPadding(dp(4), dp(10), dp(4), dp(2))
+            },
+        )
+        castCard.addView(
+            TextView(this).apply {
+                text = getString(R.string.settings_local_monitor_sub)
+                textSize = 11.5f
+                setTextColor(palette.textSecondary)
+                setPadding(dp(4), 0, dp(4), dp(8))
+            },
+        )
+        castCard.addView(
+            UiComponents.segmentedControl(
+                context = this,
+                palette = palette,
+                labels = listOf(
+                    getString(R.string.settings_local_monitor_off),
+                    getString(R.string.settings_local_monitor_full),
+                    getString(R.string.settings_local_monitor_low),
+                ),
+                initialIndex = settingsStore.localMonitorMode,
+            ) { idx ->
+                settingsStore.localMonitorMode = idx
+                runCatching {
+                    castMonitorHint.text = getString(
+                        R.string.settings_local_monitor_status,
+                        when (idx) {
+                            PrefsCastSettingsStore.LOCAL_MONITOR_FULL -> getString(R.string.settings_local_monitor_full)
+                            PrefsCastSettingsStore.LOCAL_MONITOR_LOW -> getString(R.string.settings_local_monitor_low)
+                            else -> getString(R.string.settings_local_monitor_off)
+                        },
+                    )
+                }
+            },
+        )
+        castMonitorHint = TextView(this).apply {
+            text = getString(
+                R.string.settings_local_monitor_status,
+                when (settingsStore.localMonitorMode) {
+                    PrefsCastSettingsStore.LOCAL_MONITOR_FULL -> getString(R.string.settings_local_monitor_full)
+                    PrefsCastSettingsStore.LOCAL_MONITOR_LOW -> getString(R.string.settings_local_monitor_low)
+                    else -> getString(R.string.settings_local_monitor_off)
+                },
+            )
+            textSize = 11.5f
+            setTextColor(palette.textSecondary)
+            setPadding(dp(4), dp(8), dp(4), dp(2))
+        }
+        castCard.addView(castMonitorHint)
+        castCard.addView(spacer(6))
 
         buildVolumeGuardSection(castCard)
         castCard.addView(spacer(10))

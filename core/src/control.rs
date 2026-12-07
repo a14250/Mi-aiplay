@@ -524,13 +524,28 @@ impl ControlSession {
     /// 旧式引导之后、不 Open 的情况下读取/设置音量：用运行期序号 16 发 SetVolume 并等精确 ACK，然后 CLOSE。
     /// 用于“推流前先静音”。
     pub fn set_volume_then_close(mut self, v: u8) -> Result<Option<u8>> {
+        let r = self.set_volume_wait_ack(v, Duration::from_secs(3))?;
+        let _ = self.runtime_writer().close();
+        Ok(r)
+    }
+
+    /// 在**已建立的长连接**上发 SetVolume 并等待同序号 ACK（不关闭连接）。
+    /// 供「先静音/预调音量再投送」使用：把原来「建连→SetVolume→CLOSE→再建连」的两次
+    /// bootstrap 合并成一次，握手时间约减半（safety 认证链尤其明显）。
+    pub fn set_volume_wait_ack(&mut self, v: u8, timeout: Duration) -> Result<Option<u8>> {
         let w = self.runtime_writer();
         let payload = encode_volume(v).to_vec();
-        let seq = w.write(c::SET_VOLUME, payload.clone())?;
-        let deadline = std::time::Instant::now() + Duration::from_secs(3);
+        let seq = w.write(c::SET_VOLUME, payload)?;
+        let deadline = std::time::Instant::now() + timeout;
         let mut result = None;
         while std::time::Instant::now() < deadline {
-            let f = match self.read_frame() { Ok(f) => f, Err(e) => { log::warn!("pre-mute read ended: {e}"); break } };
+            let f = match self.read_frame() {
+                Ok(f) => f,
+                Err(e) => {
+                    log::warn!("premute read ended: {e}");
+                    break;
+                }
+            };
             match f.command {
                 c::NOTIFY => self.absorb_notify(&f),
                 c::HEARTBEAT => w.write_with_seq(Frame::empty(c::HEARTBEAT_ACK, f.sequence))?,
@@ -539,10 +554,9 @@ impl ControlSession {
                     result = crate::frame::decode_volume_ack(&f.payload);
                     break;
                 }
-                _ => log::debug!("pre-mute: ignoring {:#06x}/{}", f.command, f.sequence),
+                _ => log::debug!("premute: ignoring {:#06x}/{}", f.command, f.sequence),
             }
         }
-        let _ = w.close();
         Ok(result)
     }
 

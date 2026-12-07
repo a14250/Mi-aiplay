@@ -153,7 +153,7 @@ class UiPreviewRenderTest {
             noMediaReason = "开启「通知使用权」以显示正在播放并启用播控",
             noMediaStatus = "点击任意音箱开始局域网直连投送",
             bannerStatus = "本机出声 · 点击下方音箱开始投送",
-            updateNotesV97 = "- 窝爱听品牌升级与无线调试无感采集",
+            updateNotesV97 = "- AirPlay品牌升级与无线调试无感采集",
             updateNotesV96 = "- 局域网只读 miName 与房间名解析",
             wirelessReason = "内置无线调试尚未完成首次配对，请按 5 步向导开启无障碍自动配对并打开无线调试（也支持通知栏长按输入兜底）",
         )

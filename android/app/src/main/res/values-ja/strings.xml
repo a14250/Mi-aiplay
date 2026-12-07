@@ -3,8 +3,8 @@
     <!-- App & Manifest -->
     <string name="app_name">AirPlay</string>
     <string name="app_brand_name">AirPlay</string>
-    <string name="notification_listener_label">CozyTing · 再生中メディア取得</string>
-    <string name="wireless_pairing_accessibility_label">CozyTing · ワイヤレスデバッグ自動ペアリング補助</string>
+    <string name="notification_listener_label">AirPlay · 再生中メディア取得</string>
+    <string name="wireless_pairing_accessibility_label">AirPlay · ワイヤレスデバッグ自動ペアリング補助</string>
     <string name="wireless_pairing_accessibility_desc">初回のワイヤレスデバッグによるサイレントキャプチャ設定時のみ使用します。システムの「ワイヤレスデバッグ」画面上部に 6 桁ペアリングコード入力パッドを表示し、コードを読み取ってローカルペアリングを完了します。完了後は自動で休止し、個人データは収集しません。</string>
     <string name="title_app_picker">音源アプリを選択</string>
     <string name="title_settings">設定</string>
@@ -239,7 +239,7 @@
     <string name="settings_local_probe_started">ローカルフィルタ検証を開始しました</string>
 
     <string name="settings_section_about">アプリ情報とアップデート</string>
-    <string name="title_about">CozyTing について</string>
+    <string name="title_about">AirPlay について</string>
     <string name="about_check_updates_title">アップデートを確認</string>
     <string name="about_beta_updates_title">ベータ版アップデートを受け取る</string>
     <string name="about_beta_updates_sub">正式版に先駆けてプレリリース（RC）版を受け取ります</string>
@@ -247,7 +247,7 @@
     <string name="about_feedback_sub">不具合 / 互換 / 提案 · GitHub Issues に一発送信</string>
     <string name="about_releases_title">リリースと更新履歴</string>
     <string name="about_releases_sub">GitHub Releases · AGPL-3.0</string>
-    <string name="about_sponsor_title">CozyTing を応援</string>
+    <string name="about_sponsor_title">AirPlay を応援</string>
     <string name="about_sponsor_sub">あたたかい一杯を贈る · 完全無料・任意</string>
     <string name="feedback_dialog_title">フィードバックを送る</string>
     <string name="feedback_dialog_desc">アプリ内で入力します。「送信」を押したときだけ通信し、エッジ経由で公開 GitHub Issue を作成します。スクリーンショットとログは任意です。</string>
@@ -276,7 +276,7 @@
     <string name="feedback_failed">送信失敗：%1$s</string>
     <string name="feedback_desc_too_short">もう少し具体的に書いてください（目安 8 文字以上）</string>
     <string name="sponsor_dialog_title">開発を応援する</string>
-    <string name="sponsor_dialog_desc">CozyTing の全機能は完全無料・オープンソース・完全 LAN 動作で、課金制限や限定機能はありません。毎日の音楽時間が心地よくなったなら、任意の応援で継続開発を支えていただけると嬉しいです。</string>
+    <string name="sponsor_dialog_desc">AirPlay の全機能は完全無料・オープンソース・完全 LAN 動作で、課金制限や限定機能はありません。毎日の音楽時間が心地よくなったなら、任意の応援で継続開発を支えていただけると嬉しいです。</string>
     <string name="sponsor_btn_alipay_direct">Alipay で開く</string>
     <string name="sponsor_qr_wechat">WeChat Pay</string>
     <string name="sponsor_qr_alipay">Alipay QR</string>
@@ -355,7 +355,7 @@
     <string name="update_changelog_sec_removed">削除</string>
     <string name="update_changelog_sec_security">セキュリティ</string>
     <string name="update_fallback_empty_notes">機能改善と安定性向上を含みます。詳細はリリースページをご確認ください。</string>
-    <string name="update_dialog_need_install_perm">システム設定で CozyTing からの提供元不明アプリインストールを許可し、戻ってから「今すぐインストール」をタップしてください。</string>
+    <string name="update_dialog_need_install_perm">システム設定で AirPlay からの提供元不明アプリインストールを許可し、戻ってから「今すぐインストール」をタップしてください。</string>
     <string name="update_dialog_btn_install_after_perm">許可済・今すぐインストール</string>
     <string name="update_dialog_err_open_installer">システムインストーラーを起動できませんでした。下の「ブラウザでダウンロード」をご利用ください。</string>
     <string name="update_dialog_btn_download_install">ダウンロードしてインストール</string>
@@ -409,7 +409,7 @@
     <string name="guide_manual_pin_hint">6 桁コード</string>
     <string name="guide_manual_pair_btn">ペアリング</string>
     <string name="guide_tips_title">よくある質問と再起動後の復旧</string>
-    <string name="guide_tip_1">• オーバーレイではなくユーザー補助を推奨する理由：Android 12+ / HyperOS ではワイヤレスデバッグ画面上で通常のオーバーレイがブロックされます。「CozyTing · 自動ペアリング補助」を有効にするとオーバーレイ権限なしで入力パッドを表示し、6 桁コードを自動読取できます。</string>
+    <string name="guide_tip_1">• オーバーレイではなくユーザー補助を推奨する理由：Android 12+ / HyperOS ではワイヤレスデバッグ画面上で通常のオーバーレイがブロックされます。「AirPlay · 自動ペアリング補助」を有効にするとオーバーレイ権限なしで入力パッドを表示し、6 桁コードを自動読取できます。</string>
     <string name="guide_tip_2">• 通知欄からのフォールバック入力：ユーザー補助がオフでも、「ペア設定コードによるデバイスのペア設定」を開いた後、通知シェードから「6 桁コードを入力」で入力できます（折り畳まれている場合は通知を長押し）。</string>
     <string name="guide_tip_3">• 端末再起動後：Android によりワイヤレスデバッグは自動オフになります。スイッチを再度オンにするだけで復旧し、再ペアリングは不要です。</string>
     <string name="guide_tip_4">• 音楽と動画視聴を両立：Android 13+ の単一アプリ・サイレントキャストでは再生中のみデュアルゾーン・オーディオフォーカス分離が有効になり、スマホで動画を再生してもスピーカーの音楽が止まりません。</string>
@@ -439,7 +439,7 @@
     <string name="onboard_step3_title">「自動ペアリング補助」を有効化（推奨）</string>
     <string name="onboard_step3_detail_enabled">有効化済：オーバーレイ権限なしでワイヤレスデバッグ画面上部にパッドを表示し、6 桁コードを自動読取します</string>
     <string name="onboard_step3_detail_skipped">スキップ済：通知バナーから手動で 6 桁コードを入力します（いつでも有効化可能）</string>
-    <string name="onboard_step3_detail_todo">オーバーレイ権限不要！「CozyTing · 自動ペアリング補助」を有効にすると PIN 画面にパッドを重ねて 6 桁コードを自動読取し、完了後は自動で休止します</string>
+    <string name="onboard_step3_detail_todo">オーバーレイ権限不要！「AirPlay · 自動ペアリング補助」を有効にすると PIN 画面にパッドを重ねて 6 桁コードを自動読取し、完了後は自動で休止します</string>
     <string name="onboard_step3_badge_recommended">推奨 · 自動読取</string>
     <string name="onboard_step3_badge_skipped">スキップ済</string>
     <string name="onboard_step3_action_enable">ユーザー補助を有効化</string>
@@ -476,7 +476,7 @@
 
     <!-- Pairing Overlay & Notifications -->
     <string name="overlay_title_expanded">6 桁のペアリングコードを入力</string>
-    <string name="overlay_title_collapsed">CozyTing · コード表示待ち</string>
+    <string name="overlay_title_collapsed">AirPlay · コード表示待ち</string>
     <string name="overlay_port_done">ポート確定</string>
     <string name="overlay_port_locked">ポート %1$d</string>
     <string name="overlay_port_manual">ポート手動</string>
@@ -495,7 +495,7 @@
     <string name="overlay_status_pin_incomplete">6 桁すべて入力してください（現在 %1$d/6 桁）</string>
     <string name="overlay_status_probing_port">ペアリングポートを検出中…</string>
     <string name="overlay_status_no_port">ポートを自動検出できませんでした：5 桁のポート番号を入力し「完了」をタップ</string>
-    <string name="overlay_status_success">✓ ペアリング成功！証明書を保存し CozyTing へ戻ります…</string>
+    <string name="overlay_status_success">✓ ペアリング成功！証明書を保存し AirPlay へ戻ります…</string>
     <string name="overlay_status_fail_retry">%1$s（数字タップで再入力）</string>
     <string name="overlay_key_done">完了</string>
     <string name="overlay_key_pair">実行</string>
@@ -513,10 +513,10 @@
     <string name="pairing_notif_channel_active">ワイヤレスペアリング入力バナー</string>
     <string name="pairing_notif_channel_active_desc">ペアリング画面検出時に 6 桁コード入力バナーを表示</string>
     <string name="pairing_receiver_no_port">ペアリングポートが見つかりません。コード表示ダイアログを開いたまま再試行してください。</string>
-    <string name="pairing_receiver_saved">証明書を保存しました。CozyTing に戻ってサイレントキャプチャを有効化できます。</string>
+    <string name="pairing_receiver_saved">証明書を保存しました。AirPlay に戻ってサイレントキャプチャを有効化できます。</string>
 
     <!-- Cast Service & Foreground Notification -->
-    <string name="cast_channel_name">CozyTing · キャスト状態</string>
+    <string name="cast_channel_name">AirPlay · キャスト状態</string>
     <string name="cast_action_pause">一時停止</string>
     <string name="cast_action_resume">再開</string>
     <string name="cast_action_stop">停止</string>
@@ -582,7 +582,7 @@
     <string name="log_viewer_filter_core">コア</string>
     <string name="log_viewer_filter_ops">操作履歴</string>
     <string name="log_viewer_export">エクスポート</string>
-    <string name="log_viewer_export_chooser">CozyTing 実行ログをエクスポート</string>
+    <string name="log_viewer_export_chooser">AirPlay 実行ログをエクスポート</string>
     <string name="log_viewer_export_failed">ログのエクスポートに失敗しました</string>
     <string name="log_viewer_copy">コピー</string>
     <string name="log_viewer_copied">表示中のログをコピーしました</string>
@@ -619,7 +619,7 @@
     <string name="status_banner_dismiss_cd">通知を閉じる</string>
 
     <!-- Quick Settings tile & floating Quick Cast panel -->
-    <string name="qs_tile_label">CozyTing</string>
+    <string name="qs_tile_label">AirPlay</string>
     <string name="qs_tile_sub_idle">タップしてスピーカー選択</string>
     <string name="qs_tile_sub_casting_fmt">%1$d 台 · %2$d%%</string>
     <string name="qs_tile_sub_paused_fmt">%1$d 台 · 一時停止</string>
@@ -634,10 +634,10 @@
     <string name="main_qs_tile_tip_title">クイック設定に追加</string>
     <string name="main_qs_tile_tip_sub">スワイプで機器切替・音量調整、長押しでホームへ</string>
     <string name="main_qs_tile_tip_dismiss_cd">クイック設定ヒントを閉じる</string>
-    <string name="settings_qs_tile_added">クイック設定に「CozyTing」タイルを追加しました。上からスワイプしていつでも開けます。</string>
-    <string name="settings_qs_tile_already_added">「CozyTing」タイルはすでにクイック設定に追加されています。そのままタップして使えます。</string>
+    <string name="settings_qs_tile_added">クイック設定に「AirPlay」タイルを追加しました。上からスワイプしていつでも開けます。</string>
+    <string name="settings_qs_tile_already_added">「AirPlay」タイルはすでにクイック設定に追加されています。そのままタップして使えます。</string>
     <string name="settings_qs_tile_guide_title">クイック設定への追加方法</string>
-    <string name="settings_qs_tile_guide_msg">1. 画面上から下にスワイプしてコントロールセンターを開きます。\n2. 編集ボタンをタップします。\n3. 下のタイル一覧から「CozyTing」をドラッグして追加すると、タップでフローティングカードが開けます。</string>
+    <string name="settings_qs_tile_guide_msg">1. 画面上から下にスワイプしてコントロールセンターを開きます。\n2. 編集ボタンをタップします。\n3. 下のタイル一覧から「AirPlay」をドラッグして追加すると、タップでフローティングカードが開けます。</string>
     <string name="settings_qs_tile_guide_ok">OK</string>
     <string name="settings_qs_tile_preview_btn">カードを今すぐ試す</string>
     <!-- 2.0 キャスト指標：コーデック / 実ビットレート / 遅延 -->
@@ -658,4 +658,10 @@
     <string name="about_version_label">バージョン</string>
     <string name="about_license_label">ライセンス</string>
     <string name="about_license_value">AGPL-3.0</string>
+    <string name="settings_local_monitor_title">スマホから同時再生</string>
+    <string name="settings_local_monitor_sub">取得した音声を端末スピーカーにも出力：スピーカーと同時再生、または低域のみで .1 として 2.1 を構成</string>
+    <string name="settings_local_monitor_off">オフ</string>
+    <string name="settings_local_monitor_full">フルミックス</string>
+    <string name="settings_local_monitor_low">低域 .1</string>
+    <string name="settings_local_monitor_status">現在：%1$s（次回のキャストから有効、遅延は自動整列）</string>
 </resources>
