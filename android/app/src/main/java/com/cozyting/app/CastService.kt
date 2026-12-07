@@ -92,6 +92,14 @@ class CastService : Service() {
         /** 运行期切换手机本机出声（不中断投送）。 */
         const val ACTION_SET_LOCAL_MONITOR = "com.cozyting.app.SET_LOCAL_MONITOR"
         const val EXTRA_LOCAL_MONITOR_MODE = "local_monitor_mode"
+        /** 运行期调本机音量（0–100，仅本次有效，不落盘）。 */
+        const val ACTION_SET_LOCAL_MONITOR_LEVEL = "com.cozyting.app.SET_LOCAL_MONITOR_LEVEL"
+        const val EXTRA_LOCAL_MONITOR_LEVEL = "local_monitor_level"
+
+        /** 手机同步出声是否在跑（供首页设备行显示勾选态）。 */
+        @JvmStatic @Volatile var localMonitorActive: Boolean = false
+        /** 手机侧实测延迟（ms），-1 表示还没测到。 */
+        @JvmStatic @Volatile var localMonitorLatencyMs: Int = -1
         const val EXTRA_PROJ_CODE = "proj_code"
         const val EXTRA_PROJ_DATA = "proj_data"
         const val EXTRA_VOLUME = "volume"
@@ -307,6 +315,12 @@ class CastService : Service() {
     private var localMonitor: LocalMonitorOutput? = null
     /** 本次投送实际使用的起播延迟（手机本机出声做垫片对齐要用同一个值）。 */
     @Volatile private var activeDelayMs: Int = 0
+    /** 本次会话的本机出声电平（0–100，只在本会话生效，不写偏好）。 */
+    @Volatile private var sessionLocalMonitorLevel: Int = -1
+    /** 最近一帧真实采集 PCM 的时刻（补静音看门狗用）。 */
+    @Volatile private var lastPcmAtMs: Long = 0L
+    /** 累计补静音的毫秒数（诊断用）。 */
+    @Volatile private var silenceFilledMs: Long = 0L
     private val captureLock = Any()
     private val pcmBlocks = AtomicInteger(0)
     private var pcmPeak = 0
@@ -375,6 +389,11 @@ class CastService : Service() {
     private fun bg(name: String, f: () -> Unit) = Thread(f, name).start()
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        // 系统因 START_STICKY 重启我们时会带 null intent：没有指令就安静退出，避免幽灵服务
+        if (intent?.action == null) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
         val h = handle
         when (intent?.action) {
             ACTION_STOP -> { stopCast(); stopSelf(); return START_NOT_STICKY }
@@ -404,6 +423,13 @@ class CastService : Service() {
                         event("手机同步出声已关闭（投送未中断）")
                     }
                 }
+                return START_NOT_STICKY
+            }
+            ACTION_SET_LOCAL_MONITOR_LEVEL -> {
+                val lv = intent?.getIntExtra(EXTRA_LOCAL_MONITOR_LEVEL, sessionLocalMonitorLevel)
+                    ?: sessionLocalMonitorLevel
+                sessionLocalMonitorLevel = lv.coerceIn(0, 100)
+                localMonitor?.setLevel(sessionLocalMonitorLevel)
                 return START_NOT_STICKY
             }
             ACTION_PAUSE -> { bg("pause") { paused = true; runCatching { localMonitor?.pause() }; event("暂停: " + NativeBridge.pause(h)); updateNotification(); QuickSettingsTileCompat.requestListeningState(this) }; return START_NOT_STICKY }
@@ -718,7 +744,8 @@ class CastService : Service() {
             statsLoop()
             if (secs > 0) main.postDelayed({ event("定时 ${secs}s 到，停止"); stopCast(); stopSelf() }, secs * 1000L)
         }
-        return START_NOT_STICKY
+        // 投送期间被系统回收也重拉：配合前台服务降低「切后台/刷抖音时掉线」概率
+        return START_STICKY
     }
 
     private fun resolveTargetOrFail(pkgExtra: String, certExtra: String): CaptureTargetResult.Ok? {
@@ -796,6 +823,8 @@ class CastService : Service() {
         main.post(object : Runnable {
             override fun run() {
                 if (!running.get() || handle == 0L) return
+                // 手机侧实测延迟随闭环同步每秒更新，供首页设备行展示
+                localMonitor?.let { localMonitorLatencyMs = it.measuredLatencyMs }
                 val h = handle
                 bg("stats") {
                     if (!running.get() || handle != h) return@bg
@@ -1196,6 +1225,8 @@ class CastService : Service() {
         )
         return when (result) {
             is AudioCaptureBackend.StartResult.Started -> {
+                lastPcmAtMs = SystemClock.elapsedRealtime()
+                startSilenceKeeper(enc)
                 captureBackend = backend
                 activeMuteHandling = result.muteHandling
                 true
@@ -1218,10 +1249,12 @@ class CastService : Service() {
         } else {
             LocalMonitorOutput.Mode.FULL
         }
-        val out = LocalMonitorOutput(level = settingsStore.localMonitorLevel / 100f)
-        val ok = out.start(mode, delayMs)
+        val level = if (sessionLocalMonitorLevel >= 0) sessionLocalMonitorLevel else settingsStore.localMonitorLevel
+        val out = LocalMonitorOutput()
+        val ok = out.start(mode, delayMs, level)
         if (ok) {
             localMonitor = out
+            localMonitorActive = true
             event(
                 if (mode == LocalMonitorOutput.Mode.LOW) {
                     "手机本机同步出声：低频单元（2.1 声道），延迟垫片 ${delayMs}ms"
@@ -1235,6 +1268,8 @@ class CastService : Service() {
     }
 
     private fun stopLocalMonitor() {
+        localMonitorActive = false
+        localMonitorLatencyMs = -1
         val m = localMonitor ?: return
         localMonitor = null
         runCatching { m.close() }
@@ -1242,6 +1277,7 @@ class CastService : Service() {
 
     private fun onCapturedPcmFrame(enc: AacEncoder, buf: ByteArray, len: Int) {
         if (paused || !running.get()) return
+        lastPcmAtMs = SystemClock.elapsedRealtime()
         // 旁路给手机本机出声（非阻塞写入，缓冲满即丢帧，绝不拖慢编码/采集）
         localMonitor?.write(buf, len)
         var i = 0
@@ -1274,7 +1310,39 @@ class CastService : Service() {
             AppLog.i(TAG, "capture blocks=$blocks peak=$pcmPeak aacProduced=${enc.produced}")
             pcmPeak = 0
         }
-        enc.encode(buf, len)
+        synchronized(enc) { enc.encode(buf, len) }
+    }
+
+    /**
+     * 断流保活：目标 App 静音、切到抖音、或界面不在前台时，采集可能长时间没有 PCM。
+     * 音箱端收不到 AU 会判超时并断开连接，所以这里按 21.3ms/帧的节奏补静音 AAC，
+     * 既保住 RTSP/RTP 会话，也让手机本机出声的时钟不空洞。
+     */
+    private fun startSilenceKeeper(enc: AacEncoder) {
+        val keeper = Thread({
+            val silence = ByteArray(4096)
+            var announced = false
+            while (running.get() && handle != 0L) {
+                Thread.sleep(21)
+                if (paused) continue
+                if (SystemClock.elapsedRealtime() - lastPcmAtMs < 120) continue
+                if (!running.get()) break
+                runCatching {
+                    synchronized(enc) { enc.encode(silence, silence.size) }
+                    localMonitor?.write(silence, silence.size)
+                }
+                silenceFilledMs += 21
+                if (!announced && silenceFilledMs > 420) {
+                    announced = true
+                    event("采集断流，已自动补静音保住连接")
+                }
+                if (silenceFilledMs > 420 && SystemClock.elapsedRealtime() - lastPcmAtMs < 120) {
+                    announced = false
+                }
+            }
+        }, "silence-keeper")
+        keeper.isDaemon = true
+        keeper.start()
     }
 
     private fun abortEarlyStart() {

@@ -670,4 +670,5 @@
     <string name="home_local_output_low">スマホ · 低域</string>
     <string name="settings_stereo_pair_title">ステレオペア（左右チャンネル）</string>
     <string name="settings_stereo_pair_sub">選択した先頭2台を左右に割り当て、同一ステレオストリームから各々が片側を再生するため同期が崩れません。ACK が無い場合はフルミックスに戻ります</string>
+    <string name="main_this_device_sync_sub">端末スピーカー · 同期再生中 · 実測 %1$dms</string>
 </resources>

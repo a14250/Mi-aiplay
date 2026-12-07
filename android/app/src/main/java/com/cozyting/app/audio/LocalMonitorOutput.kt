@@ -2,35 +2,41 @@ package com.cozyting.app.audio
 
 import android.media.AudioAttributes
 import android.media.AudioFormat
-import android.media.AudioManager
 import android.media.AudioTrack
 import com.cozyting.app.diag.AppLog
+import java.util.concurrent.locks.ReentrantLock
+import kotlin.concurrent.withLock
 
 /**
- * 手机本机同步出声（本地监听）。
+ * 手机本机同步出声（本地监听 / 2.1 的低频单元）。
  *
- * 采集到的 48 kHz / PCM16 / 立体声 interleaved 数据在交给 AAC 编码器的同一条链路上旁路一份到这里，
- * 由手机自己的扬声器/听筒播出，因此不依赖 MiPlay 协议、不需要重编 native 层。
+ * 采集到的 48 kHz / PCM16 / 立体声 PCM 在交给 AAC 编码器的同一条链路上旁路一份进来。
  *
- * 两种用途：
- * - [Mode.FULL]：手机播放整条节目（中置/全轨），与音箱一起出声；
- * - [Mode.LOW]：手机只播 100 Hz 以下低频，把手机当作「.1」低音单元，与两只音箱组成 2.1。
- *
- * 对齐：音箱侧在 `playback_delay_us`（默认 800–1000 ms，由网络频段自动推断）之后才出声，
- * 手机侧几乎零延迟，所以启动前先写入 `delay - phoneLatency` 的静音做时间垫片，让两边起点接近。
- * 手机与音箱是两条独立时钟，长播会缓慢漂移（几十 ms 级），不做持续校正。
+ * 同步策略（闭环，不是固定垫片）：
+ * - 内部维护环形缓冲 + 独立喂送线程，喂送线程按 AudioTrack 的播放节奏取数据（阻塞写天然限速）；
+ * - 每秒统计「已写入轨道未播出的帧 + 环形缓冲待播的帧」= 端点总缓冲 = 手机侧相对采集时刻的真实延迟；
+ * - 与该投送的目标延迟（音箱侧 playback_delay）比较，超过 ±25 ms 时按每轮 ≤10 ms 的步长
+ *   补静音（手机太早）或丢帧（手机太晚），连续微调而不是一次性大跳，避免可听爆点。
  */
 class LocalMonitorOutput(
     private val sampleRate: Int = 48_000,
-    private val level: Float = 0.7f,
 ) {
     enum class Mode { OFF, FULL, LOW }
 
     private var track: AudioTrack? = null
     private var mode: Mode = Mode.OFF
-    private var started = false
+    @Volatile private var running = false
+    @Volatile private var gain: Float = 0.6f
+    private var feeder: Thread? = null
 
-    // 二阶低通（Butterworth，Q=0.7071）状态，用于 LOW 模式
+    private val capBytes = sampleRate * 3 * 4
+    private val ring = ByteArray(capBytes)
+    private var head = 0
+    private var tail = 0
+    private val lock = ReentrantLock()
+    private var writtenFrames = 0L
+    private var droppedBytes = 0L
+
     private var b0 = 0f
     private var b1 = 0f
     private var b2 = 0f
@@ -40,15 +46,20 @@ class LocalMonitorOutput(
     private var x2 = 0f
     private var y1 = 0f
     private var y2 = 0f
-    private var gain = 1f
+
+    @Volatile private var targetMs: Int = 1000
+
+    /** 最近一次测得的手机侧真实缓冲延迟（毫秒）；未测得为 -1。 */
+    @Volatile var measuredLatencyMs: Int = -1
+        private set
+
+    @Volatile var correctedMs: Int = 0
+        private set
 
     val isRunning: Boolean
         get() = track != null
 
-    /**
-     * @param delayMs 与投送使用同一 `delay`（毫秒）：音箱出声被延后这么多，手机侧需要等量的垫片
-     */
-    fun start(mode: Mode, delayMs: Int, cutoffHz: Float = 100f): Boolean {
+    fun start(mode: Mode, delayMs: Int, levelPct: Int, cutoffHz: Float = 100f): Boolean {
         if (mode == Mode.OFF) return false
         close()
         val minBuf = AudioTrack.getMinBufferSize(
@@ -57,10 +68,9 @@ class LocalMonitorOutput(
             AudioFormat.ENCODING_PCM_16BIT,
         )
         if (minBuf <= 0) {
-            AppLog.w(TAG, "AudioTrack unavailable: minBuf=$minBuf")
+            AppLog.w(TAG, "AudioTrack unavailable minBuf=$minBuf")
             return false
         }
-        val bufBytes = maxOf(minBuf, sampleRate / 10 * 4) // ≥100 ms
         val t = try {
             AudioTrack.Builder()
                 .setAudioAttributes(
@@ -77,7 +87,7 @@ class LocalMonitorOutput(
                         .build(),
                 )
                 .setTransferMode(AudioTrack.MODE_STREAM)
-                .setBufferSizeInBytes(bufBytes)
+                .setBufferSizeInBytes(maxOf(minBuf, sampleRate / 10 * 4))
                 .build()
         } catch (e: Exception) {
             AppLog.w(TAG, "AudioTrack build failed: $e")
@@ -88,73 +98,154 @@ class LocalMonitorOutput(
             return false
         }
         this.mode = mode
+        gain = levelPct.coerceIn(0, 100) / 100f
         if (mode == Mode.LOW) configureLowPass(cutoffHz)
-        this.gain = level
-        resetLowPassState()
-        // 用静音垫片把手机侧推迟到与音箱相近的起点（手机扬声器本身还有约 30–45 ms 输出延迟）
-        val padMs = (delayMs - PHONE_LATENCY_MS).coerceIn(0, 3000)
-        if (padMs > 0) writeSilence(t, padMs)
-        runCatching {
-            t.play()
-        }.onFailure {
+        resetLowPass()
+        targetMs = delayMs.coerceIn(0, 3000)
+        measuredLatencyMs = -1
+        correctedMs = 0
+        droppedBytes = 0
+        writtenFrames = 0
+        lock.withLock { head = 0; tail = 0 }
+        // 先灌一段静音，让手机侧一开始就欠着音箱那部分延迟
+        val padBytes = minOf(capBytes / 2, targetMs * BYTES_PER_MS)
+        if (padBytes > 0) pushSilence(padBytes)
+        runCatching { t.play() }.onFailure {
             AppLog.w(TAG, "AudioTrack play failed: $it")
             runCatching { t.release() }
             return false
         }
         track = t
-        started = true
-        AppLog.i(TAG, "local monitor on mode=$mode delay=${delayMs}ms pad=${padMs}ms level=$level")
+        running = true
+        feeder = Thread({ feederLoop(t) }, "local-monitor").apply {
+            isDaemon = true
+            start()
+        }
+        AppLog.i(TAG, "local monitor on mode=$mode target=${targetMs}ms level=$levelPct")
         return true
     }
 
-    /** 采集线程回调：非阻塞写入，缓冲满时直接丢帧，绝不阻塞采集。 */
-    fun write(buf: ByteArray, len: Int) {
-        val t = track ?: return
-        if (!started) return
-        val out: ByteArray
-        val outLen: Int
-        when (mode) {
-            Mode.OFF -> return
-            Mode.FULL -> if (gain >= 0.999f) { out = buf; outLen = len } else { out = scale(buf, len, gain); outLen = out.size }
-            Mode.LOW -> { out = lowPassMono(buf, len); outLen = out.size }
-        }
-        val written = runCatching {
-            t.write(out, 0, outLen, AudioTrack.WRITE_NON_BLOCKING)
-        }.getOrDefault(0)
-        if (written < outLen) droppedBytes += (outLen - written).toLong()
+    fun setLevel(levelPct: Int) {
+        gain = levelPct.coerceIn(0, 100) / 100f
     }
 
-    fun pause() {
-        val t = track ?: return
-        runCatching { t.pause() }
-    }
+    fun pause() { runCatching { track?.pause() } }
 
-    fun resume() {
-        val t = track ?: return
-        runCatching { t.play() }
-    }
+    fun resume() { runCatching { track?.play() } }
 
     fun close() {
         val t = track
         track = null
-        started = false
+        running = false
+        feeder?.let { runCatching { it.join(400) } }
+        feeder = null
         if (t != null) {
             runCatching { t.pause() }
             runCatching { t.flush() }
             runCatching { t.stop() }
             runCatching { t.release() }
-            AppLog.i(TAG, "local monitor off (dropped=${droppedBytes}B)")
+            AppLog.i(TAG, "local monitor off measured=${measuredLatencyMs}ms corrected=${correctedMs}ms")
         }
-        droppedBytes = 0
     }
 
-    private fun writeSilence(t: AudioTrack, padMs: Int) {
+    /** 采集线程调用：只做格式处理 + 入环，绝不阻塞采集。 */
+    fun write(buf: ByteArray, len: Int) {
+        if (!running) return
+        when (mode) {
+            Mode.OFF -> return
+            Mode.FULL -> if (gain >= 0.999f) push(buf, len) else push(scale(buf, len, gain), len)
+            Mode.LOW -> {
+                val p = lowPassMono(buf, len)
+                push(p, p.size)
+            }
+        }
+    }
+
+    private fun push(src: ByteArray, len: Int) {
+        if (len <= 0) return
+        lock.withLock {
+            val used = tail - head
+            val free = capBytes - used
+            val n = minOf(len, free)
+            var off = 0
+            while (off < n) {
+                val at = (head + used + off) % capBytes
+                val chunk = minOf(n - off, capBytes - at)
+                System.arraycopy(src, off, ring, at, chunk)
+                off += chunk
+            }
+            tail += n
+            if (free < len) droppedBytes += (len - free).toLong()
+        }
+    }
+
+    private fun pushSilence(bytes: Int) {
+        lock.withLock {
+            val free = capBytes - (tail - head)
+            val n = minOf(bytes, free)
+            var i = 0
+            while (i < n) {
+                val at = (head + (tail - head) + i) % capBytes
+                val chunk = minOf(n - i, capBytes - at)
+                java.util.Arrays.fill(ring, at, at + chunk, 0)
+                i += chunk
+            }
+            tail += n
+        }
+    }
+
+    private fun dropBytes(n: Int) {
+        lock.withLock { head = minOf(tail, head + n) }
+    }
+
+    private fun availableBytes(): Int = lock.withLock { tail - head }
+
+    private fun readBytes(dst: ByteArray, max: Int): Int = lock.withLock {
+        val avail = tail - head
+        val n = minOf(avail, max)
+        if (n <= 0) return@withLock 0
+        var off = 0
+        while (off < n) {
+            val at = (head + off) % capBytes
+            val chunk = minOf(n - off, capBytes - at)
+            System.arraycopy(ring, at, dst, off, chunk)
+            off += chunk
+        }
+        head += n
+        n
+    }
+
+    private fun feederLoop(t: AudioTrack) {
         val chunk = ByteArray(4096)
-        var remaining = padMs * sampleRate / 1000 * 4
-        while (remaining > 0) {
-            val n = minOf(remaining, chunk.size)
-            runCatching { t.write(chunk, 0, n) }
-            remaining -= n
+        var lastCheck = System.nanoTime()
+        while (running) {
+            val n = readBytes(chunk, chunk.size)
+            if (n <= 0) {
+                Thread.sleep(5)
+            } else {
+                val w = runCatching { t.write(chunk, 0, n) }.getOrDefault(0)
+                if (w > 0) writtenFrames += w / 4L
+            }
+            val now = System.nanoTime()
+            if (now - lastCheck >= 1_000_000_000L) {
+                lastCheck = now
+                val headPos = runCatching { t.playbackHeadPosition.toLong() }.getOrDefault(0)
+                val queuedInTrack = (writtenFrames - headPos).coerceAtLeast(0)
+                val ringFrames = availableBytes() / 4L
+                val totalMs = ((queuedInTrack + ringFrames) * 1000L / sampleRate).toInt()
+                measuredLatencyMs = totalMs
+                val err = targetMs - totalMs
+                if (err > SYNC_TOLERANCE_MS) {
+                    val addMs = minOf(SYNC_STEP_MS, err)
+                    pushSilence(addMs * BYTES_PER_MS)
+                    correctedMs += addMs
+                } else if (err < -SYNC_TOLERANCE_MS) {
+                    val cutMs = minOf(SYNC_STEP_MS, -err)
+                    dropBytes(cutMs * BYTES_PER_MS)
+                    correctedMs -= cutMs
+                }
+                AppLog.i(TAG, "sync measured=${totalMs}ms target=${targetMs}ms err=${err}ms corrected=${correctedMs}ms")
+            }
         }
     }
 
@@ -169,7 +260,6 @@ class LocalMonitorOutput(
         return out
     }
 
-    /** 立体声下混为单声道 → 二阶低通 → 复制回左右两个声道（手机作为 .1 低频单元）。 */
     private fun lowPassMono(buf: ByteArray, len: Int): ByteArray {
         val out = ByteArray(len)
         var i = 0
@@ -200,7 +290,7 @@ class LocalMonitorOutput(
         a2 = ((1.0 - alpha) / a0).toFloat()
     }
 
-    private fun resetLowPassState() {
+    private fun resetLowPass() {
         x1 = 0f; x2 = 0f; y1 = 0f; y2 = 0f
     }
 
@@ -212,14 +302,14 @@ class LocalMonitorOutput(
         b[i + 1] = ((v shr 8) and 0xff).toByte()
     }
 
+    fun statsLine(): String =
+        "本地监听 mode=$mode 延迟=${measuredLatencyMs}ms 目标=${targetMs}ms 补偿=${correctedMs}ms 丢弃=${droppedBytes}B"
+
     companion object {
         private const val TAG = "LocalMonitor"
-        /** 手机扬声器链路自身约 30–45 ms 的输出延迟，垫片里先扣掉 */
-        const val PHONE_LATENCY_MS = 40
+        /** 48 kHz / PCM16 / 立体声 = 192 字节每毫秒 */
+        private const val BYTES_PER_MS = 192
+        private const val SYNC_TOLERANCE_MS = 25
+        private const val SYNC_STEP_MS = 10
     }
-
-    private var droppedBytes = 0L
-
-    /** 供设置页/状态卡展示，避免 UI 误以为一直有声。 */
-    fun statsLine(): String = "本地监听 mode=$mode dropped=${droppedBytes}B"
 }

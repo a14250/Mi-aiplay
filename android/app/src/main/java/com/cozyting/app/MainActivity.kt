@@ -124,8 +124,8 @@ class MainActivity : Activity() {
     private lateinit var latencyPill: LinearLayout
     private lateinit var latencyPillIcon: ImageView
     private lateinit var latencyPillLabel: TextView
-    private lateinit var localOutputPill: LinearLayout
-    private lateinit var localOutputPillLabel: TextView
+    private var localMonitorVolume = 60
+    private var localSubView: TextView? = null
     private lateinit var latencyPillChevron: ImageView
     private var latencyPopup: PopupWindow? = null
     private var latencyDetailsDialog: Dialog? = null
@@ -808,28 +808,6 @@ class MainActivity : Activity() {
         updateLatencyCapsuleUi()
         topBar.addView(latencyPill)
 
-        // —— 手机同步出声（首页直达，运行期热切换，不中断投送） ——
-        localOutputPillLabel = TextView(this).apply {
-            textSize = 11.5f
-            setTypeface(null, Typeface.BOLD)
-            maxLines = 1
-        }
-        localOutputPill = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            isClickable = true
-            isFocusable = true
-            setPadding(dp(11), 0, dp(11), 0)
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-                dp(32),
-            ).apply { marginEnd = dp(8) }
-            addView(localOutputPillLabel)
-            setOnClickListener { showLocalMonitorPicker() }
-        }
-        updateLocalOutputPill()
-        topBar.addView(localOutputPill)
-
         val settingsBtn = UiComponents.iconCircleButton(this, palette, R.drawable.ic_ui_settings, getString(R.string.title_settings)) {
             startActivityForResult(Intent(this, SettingsActivity::class.java), REQ_SETTINGS)
         }
@@ -1293,56 +1271,83 @@ class MainActivity : Activity() {
         latencyPillChevron.setColorFilter(fg)
     }
 
-    /** 首页「手机输出」胶囊：显示当前档位；点开即改并立刻下发到运行中的服务，投送不中断。 */
-    private fun updateLocalOutputPill() {
-        if (!::localOutputPill.isInitialized) return
-        val mode = settingsStore.localMonitorMode
-        val on = mode != PrefsCastSettingsStore.LOCAL_MONITOR_OFF
-        val label = when (mode) {
-            PrefsCastSettingsStore.LOCAL_MONITOR_FULL -> getString(R.string.home_local_output_full)
-            PrefsCastSettingsStore.LOCAL_MONITOR_LOW -> getString(R.string.home_local_output_low)
-            else -> getString(R.string.home_local_output_off)
-        }
-        val (fill, stroke, fg) = if (on) {
-            Triple(palette.accentSoftBg, palette.accentBright, palette.accentBright)
+    /** 勾选态与实测延迟文本由统计循环每秒回传，这里只刷新副标题。 */
+    private fun refreshLocalMonitorSubtitle() {
+        val tv = localSubView ?: return
+        if (!CastService.localMonitorActive) return
+        val lm = CastService.localMonitorLatencyMs
+        if (lm >= 0) tv.text = getString(R.string.main_this_device_sync_sub, lm)
+    }
+
+    /** 本机播放行：勾上就让手机一起出声（投送中热切换），取消即关；不改变投送路由。 */
+    private fun toggleLocalMonitor() {
+        val active = CastService.localMonitorActive
+        val next = if (active) {
+            PrefsCastSettingsStore.LOCAL_MONITOR_OFF
+        } else if (settingsStore.localMonitorMode != PrefsCastSettingsStore.LOCAL_MONITOR_OFF) {
+            settingsStore.localMonitorMode
         } else {
-            Triple(palette.panelBg, palette.panelBorder, palette.textSecondary)
+            PrefsCastSettingsStore.LOCAL_MONITOR_FULL
         }
-        localOutputPill.background = UiComponents.rippleSurface(
-            fillColor = fill,
-            radiusPx = dpf(999f),
-            rippleColor = palette.ripple,
-            strokeColor = stroke,
-            strokeWidthPx = dp(1).coerceAtLeast(1),
-        )
-        localOutputPillLabel.text = label
-        localOutputPillLabel.setTextColor(fg)
+        settingsStore.localMonitorMode = next
+        CastService.localMonitorActive = next != PrefsCastSettingsStore.LOCAL_MONITOR_OFF
+        CastService.localMonitorLatencyMs = -1
+        sendLocalMonitorIntent(CastService.ACTION_SET_LOCAL_MONITOR, next)
+        renderDevices()
     }
 
-    private fun showLocalMonitorPicker() {
-        val labels = arrayOf(
-            getString(R.string.settings_local_monitor_off),
-            getString(R.string.settings_local_monitor_full),
-            getString(R.string.settings_local_monitor_low),
-        )
-        AlertDialog.Builder(this)
-            .setTitle(R.string.home_local_output_title)
-            .setSingleChoiceItems(labels, settingsStore.localMonitorMode) { d, which ->
-                applyLocalMonitorMode(which)
-                d.dismiss()
+    /** 本机输出音量：只走 AudioTrack 增益与应用内电平，不改系统媒体音量，退出投送即失效。 */
+    private fun buildLocalMonitorVolumeLine(subColor: Int): View {
+        val line = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(8), 0, 0)
+        }
+        val pct = TextView(this).apply {
+            text = "$localMonitorVolume%"
+            textSize = 11f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(subColor)
+            gravity = Gravity.END
+            minWidth = dp(32)
+        }
+        val seek = UiComponents.styledVolumeSeekBar(
+            context = this,
+            activeColor = palette.accent,
+            warningColor = volumeWarningColor(onSelectedRow = true),
+            trackColor = palette.trackOnSelected,
+            thumbFillColor = Color.WHITE,
+            warning = false,
+        ).apply {
+            max = 100
+            progress = localMonitorVolume
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginEnd = dp(6)
             }
-            .setNegativeButton(R.string.common_cancel, null)
-            .show()
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(s: SeekBar?, p: Int, fromUser: Boolean) {
+                    localMonitorVolume = p
+                    pct.text = "$p%"
+                    if (fromUser) sendLocalMonitorIntent(CastService.ACTION_SET_LOCAL_MONITOR_LEVEL, p)
+                }
+
+                override fun onStartTrackingTouch(s: SeekBar?) {}
+
+                override fun onStopTrackingTouch(s: SeekBar?) {}
+            })
+        }
+        line.addView(seek)
+        line.addView(pct)
+        return line
     }
 
-    /** 实时生效：先落偏好，再让服务在当前投送里原地开关 AudioTrack，不重连音箱。 */
-    private fun applyLocalMonitorMode(mode: Int) {
-        settingsStore.localMonitorMode = mode
-        updateLocalOutputPill()
-        if (!castRequested) return
-        val i = Intent(this, CastService::class.java)
-            .setAction(CastService.ACTION_SET_LOCAL_MONITOR)
-            .putExtra(CastService.EXTRA_LOCAL_MONITOR_MODE, mode)
+    private fun sendLocalMonitorIntent(action: String, value: Int) {
+        if (!castRequested && !CastService.running.get()) return
+        val i = Intent(this, CastService::class.java).setAction(action)
+        when (action) {
+            CastService.ACTION_SET_LOCAL_MONITOR -> i.putExtra(CastService.EXTRA_LOCAL_MONITOR_MODE, value)
+            CastService.ACTION_SET_LOCAL_MONITOR_LEVEL -> i.putExtra(CastService.EXTRA_LOCAL_MONITOR_LEVEL, value)
+        }
         runCatching { startService(i) }
     }
 
@@ -1985,7 +1990,9 @@ class MainActivity : Activity() {
     }
 
     private fun deviceRow(d: CastRouteSelection.Device, isLast: Boolean = false): View {
-        val selected = d.selected
+        val castingNow = castRequested || CastService.running.get()
+        val isLocalRow = d.kind == Kind.THIS_DEVICE && castingNow
+        val selected = if (isLocalRow) CastService.localMonitorActive else d.selected
         val bgColor = if (selected) palette.rowSelectedBg else palette.rowIdleBg
         val borderColor = if (selected) palette.rowSelectedBorder else palette.rowIdleBorder
         val borderW = if (selected && !palette.isDark) dp(2).coerceAtLeast(2) else dp(1).coerceAtLeast(1)
@@ -2048,6 +2055,16 @@ class MainActivity : Activity() {
         }
         val sub = TextView(this).apply {
             text = when {
+                isLocalRow -> if (selected) {
+                    val lm = CastService.localMonitorLatencyMs
+                    if (lm >= 0) {
+                        getString(R.string.main_this_device_sync_sub, lm)
+                    } else {
+                        getString(R.string.main_this_device_active_sub)
+                    }
+                } else {
+                    getString(R.string.main_this_device_idle_sub)
+                }
                 d.kind == Kind.THIS_DEVICE -> if (selected) {
                     getString(R.string.main_this_device_active_sub)
                 } else {
@@ -2063,6 +2080,7 @@ class MainActivity : Activity() {
             setPadding(0, dp(1), 0, 0)
         }
         if (d.isCastSink) speakerSubtitles[d.id] = sub
+        if (isLocalRow) localSubView = sub
         textCol.addView(name)
         textCol.addView(sub)
 
@@ -2111,7 +2129,7 @@ class MainActivity : Activity() {
         ProtocolBadge.bindWithTint(protoBadge, d.protocol, subColor)
         row.addView(protoBadge)
 
-        if (d.isCastSink) {
+        if (d.isCastSink || isLocalRow) {
             row.addView(UiComponents.checkCircle(this, palette, selected = selected, enabled = d.castable))
         } else if (selected) {
             val dotSz = dp(8)
@@ -2124,7 +2142,9 @@ class MainActivity : Activity() {
         }
         box.addView(row)
 
-        if (d.isCastSink && selected && d.castable) {
+        if (isLocalRow && selected) {
+            box.addView(buildLocalMonitorVolumeLine(subColor))
+        } else if (d.isCastSink && selected && d.castable) {
             val initialVol = speakerVolume[d.id] ?: masterVolume
             val policy = settingsStore.volumeGuardPolicy()
             val warning = VolumeSafetyGuard.isInHighVolumeZone(policy, initialVol)
@@ -2205,6 +2225,10 @@ class MainActivity : Activity() {
         if (suppressRoute) return
         val transition = when (d.kind) {
             Kind.THIS_DEVICE -> {
+                if (castRequested || CastService.running.get()) {
+                    toggleLocalMonitor()
+                    return
+                }
                 val t = CastRouteSelection.selectThisDevice(routeState)
                 // 防御性兜底：若服务仍在运行但本地路由状态失步，点击「本机播放」依然允许强制停投
                 if (t.effects.isEmpty() && (CastService.running.get() || castRequested)) {
@@ -3358,6 +3382,7 @@ class MainActivity : Activity() {
 
     private fun updateLatencyAndSubtitleIndicators(stats: JSONObject?) {
         val failed = CastService.lastFailMessage.isNotBlank()
+        refreshLocalMonitorSubtitle()
         val isCasting = (CastService.running.get() && !stopRequested) || castRequested
         if (::metricsBar.isInitialized) {
             runCatching { metricsBar.update(CastService.running.get() && failed.not(), stats) }
