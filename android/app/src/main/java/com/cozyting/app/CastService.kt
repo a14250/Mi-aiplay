@@ -101,6 +101,8 @@ class CastService : Service() {
         @JvmStatic @Volatile var localMonitorActive: Boolean = false
         /** 手机侧实测延迟（ms），-1 表示还没测到。 */
         @JvmStatic @Volatile var localMonitorLatencyMs: Int = -1
+        /** 当前对齐目标（音箱侧实测端到端延迟，ms）；-1 表示还没拿到。 */
+        @JvmStatic @Volatile var localMonitorTargetMs: Int = -1
         const val EXTRA_PROJ_CODE = "proj_code"
         const val EXTRA_PROJ_DATA = "proj_data"
         const val EXTRA_VOLUME = "volume"
@@ -327,6 +329,8 @@ class CastService : Service() {
     private var musicMutedBeforeMonitor = false
     /** 采集线程 id：给它抬到 URGENT_AUDIO，减少刷抖音时的抽取抖动。 */
     @Volatile private var audioThreadId = -1L
+    /** 最近一次对齐用的音箱实测延迟（ms），变化超过 15ms 才下发新目标。 */
+    @Volatile private var lastSpeakerLatencyMs = -1
     /** 开启手机输出前系统的媒体音量索引（-1 表示未接管）。 */
     private var monitorOrigVolumeIndex: Int = -1
     private var monitorOrigMuted: Boolean = false
@@ -829,6 +833,36 @@ class CastService : Service() {
         liveBitrateKbps = if (liveBitrateKbps <= 0) kbps else (liveBitrateKbps * 3 + kbps) / 4
     }
 
+    /**
+     * 实时对齐：拿音箱侧每秒上报的端到端延迟（display_latency_ms 均值）作为手机侧目标，
+     * 目标变了就立刻下发，闭环再自行收敛过去。这样手机不是对齐"配置的 delay"，
+     * 而是对齐"音箱此刻真实播到耳朵的时间点"。
+     */
+    private fun syncMonitorTargetToSpeakers(raw: String) {
+        val m = localMonitor ?: return
+        val rs = runCatching { JSONObject(raw).optJSONArray("receivers") }.getOrNull() ?: return
+        var sum = 0
+        var n = 0
+        for (i in 0 until rs.length()) {
+            val r = rs.optJSONObject(i) ?: continue
+            if (!r.isNull("error") && r.optString("error").isNotBlank()) continue
+            val v = if (r.has("display_latency_ms") && !r.isNull("display_latency_ms")) {
+                r.optInt("display_latency_ms", -1)
+            } else {
+                -1
+            }
+            if (v in 1..3000) { sum += v; n++ }
+        }
+        if (n == 0) return
+        val target = (sum / n).coerceIn(80, 3000)
+        localMonitorTargetMs = target
+        if (lastSpeakerLatencyMs < 0 || kotlin.math.abs(target - lastSpeakerLatencyMs) >= 15) {
+            lastSpeakerLatencyMs = target
+            m.setTargetMs(target)
+            AppLog.i(TAG, "SYNC target<-speakers ${target}ms (n=$n) phone=${m.measuredLatencyMs}ms")
+        }
+    }
+
     private fun statsLoop() {
         main.post(object : Runnable {
             override fun run() {
@@ -842,6 +876,7 @@ class CastService : Service() {
                     if (!running.get() || handle != h) return@bg
                     lastStats = rawStats
                     runCatching { sampleLiveBitrate(rawStats) }
+                    runCatching { syncMonitorTargetToSpeakers(rawStats) }
                     AppLog.i(TAG, "STATS pushed=$pushed dropped=$dropped " + lastStats)
                     runCatching {
                         val lat = JSONObject(lastStats).optJSONObject("latency")

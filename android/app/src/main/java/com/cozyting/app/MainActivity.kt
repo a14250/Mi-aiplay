@@ -1276,7 +1276,8 @@ class MainActivity : Activity() {
         val tv = localSubView ?: return
         if (!CastService.localMonitorActive) return
         val lm = CastService.localMonitorLatencyMs
-        if (lm >= 0) tv.text = getString(R.string.main_this_device_sync_sub, lm)
+        val sp = CastService.localMonitorTargetMs
+        if (lm >= 0 && sp > 0) tv.text = getString(R.string.main_this_device_sync_sub, lm, sp)
     }
 
     /** 本机播放行：勾上就让手机一起出声（投送中热切换），取消即关；不改变投送路由。 */
@@ -2057,8 +2058,9 @@ class MainActivity : Activity() {
             text = when {
                 isLocalRow -> if (selected) {
                     val lm = CastService.localMonitorLatencyMs
-                    if (lm >= 0) {
-                        getString(R.string.main_this_device_sync_sub, lm)
+                    val sp = CastService.localMonitorTargetMs
+                    if (lm >= 0 && sp > 0) {
+                        getString(R.string.main_this_device_sync_sub, lm, sp)
                     } else {
                         getString(R.string.main_this_device_active_sub)
                     }

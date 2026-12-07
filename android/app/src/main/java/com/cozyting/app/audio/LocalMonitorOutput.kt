@@ -126,6 +126,20 @@ class LocalMonitorOutput(
         return true
     }
 
+    /** 运行期改目标延迟：跟随音箱侧实测端到端延迟，闭环会在若干秒内收敛。 */
+    fun setTargetMs(ms: Int) {
+        val v = ms.coerceIn(120, 3000)
+        if (v == targetMs) return
+        val delta = v - targetMs
+        targetMs = v
+        if (delta > 0) {
+            pushSilence(minOf(delta * BYTES_PER_MS, capBytes / 4))
+        } else {
+            dropBytes(minOf(-delta * BYTES_PER_MS, capBytes / 4))
+        }
+        AppLog.i(TAG, "target <- ${v}ms (delta=$delta)")
+    }
+
     /** 兼容旧调用：音量已在系统媒体流上处理，这里不再做增益。 */
     fun setLevel(levelPct: Int) {
         // no-op：见 CastService 的 setStreamVolume 控制
@@ -238,11 +252,11 @@ class LocalMonitorOutput(
                 measuredLatencyMs = totalMs
                 val err = targetMs - totalMs
                 if (err > SYNC_TOLERANCE_MS) {
-                    val addMs = minOf(SYNC_STEP_MS, err)
+                    val addMs = minOf(kotlin.math.max(SYNC_STEP_MS, err / 4), err)
                     pushSilence(addMs * BYTES_PER_MS)
                     correctedMs += addMs
                 } else if (err < -SYNC_TOLERANCE_MS) {
-                    val cutMs = minOf(SYNC_STEP_MS, -err)
+                    val cutMs = minOf(kotlin.math.max(SYNC_STEP_MS, -err / 4), -err)
                     dropBytes(cutMs * BYTES_PER_MS)
                     correctedMs -= cutMs
                 }
