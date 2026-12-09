@@ -1,0 +1,3 @@
+[target.x86_64-pc-windows-gnu]
+linker = "/home/user/tools/bin/x86_64-w64-mingw32-gcc"
+rustflags = ["-Lnative=/home/user/tools/mingw-libs", "-Clink-arg=-Wl,--allow-multiple-definition"]
