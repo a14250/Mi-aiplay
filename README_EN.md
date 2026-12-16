@@ -41,6 +41,17 @@
 
 </div>
 
+> **⚑ This repository is a personal fork**
+>
+> It is a derivative of [JasirVoriya/cozyting](https://github.com/JasirVoriya/cozyting) (upstream author: JasirVoriya), branched at `2536a48`,
+> licensed under **AGPL-3.0-only** (unchanged).
+>
+> - **Android app**: stable, upstream features kept and extended
+> - **Windows desktop app** (new `desktop/`): **BETA** — many bugs, not recommended as a daily driver
+> - **Known gap**: left/right stereo channel separation is not working yet (silently falls back to full mix)
+>
+> Maintainer: a14250. Full change list: [`FORK_NOTICE.md`](FORK_NOTICE.md). Chinese README: [`README.md`](README.md).
+
 > **What is CozyTing (窝爱听)?**
 > **CozyTing** is a free, open-source third-party **MiPlay LAN audio casting app** for **Android 10+** and **macOS 14.2+** (native menu bar client using Core Audio Process Tap—no virtual audio driver required; iOS SwiftUI client planned on the same shared Rust core). It lets **any Android phone—Samsung, Pixel, OnePlus, OPPO, vivo, Huawei, or Xiaomi—and macOS 14.2+ Macs** cast audio directly from a single chosen music or podcast app (Spotify, Apple Music, NetEase Cloud Music, QQ Music, Pocket Casts, etc.) to one or multiple **Xiaomi / XiaoAi Wi-Fi speakers** (up to 63 synchronized speakers) over your local Wi-Fi network, with **zero cloud servers, zero Xiaomi account login, and no root required**.
 >

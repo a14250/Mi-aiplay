@@ -41,6 +41,17 @@
 
 </div>
 
+> **⚑ このリポジトリは個人フォークです**
+>
+> [JasirVoriya/cozyting](https://github.com/JasirVoriya/cozyting)（原作者: JasirVoriya）を `2536a48` で分岐した派生版で、
+> ライセンスは **AGPL-3.0-only**（変更なし）です。
+>
+> - **Android 版**：安定版。上流の機能をそのまま維持し、拡張を追加
+> - **Windows デスクトップ版**（新規 `desktop/`）：**ベータ版**。不具合が多く、常用は推奨しません
+> - **既知の未対応**：左右ステレオのチャンネル分離が未完成（全トラックにフォールバック）
+>
+> メンテナー: a14250。変更一覧: [`FORK_NOTICE.md`](FORK_NOTICE.md)。中国語 README: [`README.md`](README.md)。
+
 > **CozyTing（窝爱听）とは？**
 > **CozyTing** は無料・オープンソースのサードパーティ製 **MiPlay 完全 LAN 音声送信アプリ**（**Android 10+** および仮想ドライバ不要のネイティブ **macOS 14.2+** メニューバー版に対応、共通 Rust コア上の iOS SwiftUI 版を計画中）です。**Pixel・Galaxy・Xperia・OnePlus・OPPO・vivo・Huawei・Xiaomi など端末メーカーを問わず（および macOS 14.2+ の Core Audio Process Tap 単一アプリ分離・個別消音）**、Root 不要・Xiaomi アカウント不要・クラウド不要で、選んだ 1 つの音楽・ポッドキャストアプリ（Spotify、Apple Music、YouTube Music、NetEase Cloud Music など）の音声だけを自宅 Wi-Fi 経由で最大 63 台の **Xiaomi / XiaoAi スピーカー** へミリ秒同期再生します。日本語・英語・簡体字中国語の 3 言語にネイティブ対応しています。
 >
