@@ -6,40 +6,123 @@
   <img alt="窝爱听（CozyTing）— 非小米手机也能用的小米妙播 / MiPlay 纯局域网多音箱音频投送应用" src="docs/assets/hero-banner-light.svg" width="100%">
 </picture>
 
-# 窝爱听（CozyTing）
+# 窝爱听（CozyTing）· 个人增强版
 
-**回到小窝，让喜欢的歌溢满房间。**
+**Android 端稳定可用 · Windows 桌面端 Beta**
 
-<sub>打破手机品牌限制的开源 MiPlay 纯局域网音频投送工具：只投你选的那一个音乐 App，让多台小米 / 小爱音箱毫秒级同频合唱</sub>
+<sub>上游原版纯局域网 MiPlay 投送能力，加上本分支新增的 Windows 桌面投送端</sub>
 
 <p>
   <strong>简体中文</strong> · <a href="README_EN.md">English</a> · <a href="README_JA.md">日本語</a> ·
-  <a href="https://cozyting.pages.dev/">产品官网（CF）</a> ·
-  <a href="https://jasirvoriya.github.io/cozyting/">产品官网（GitHub）</a> ·
-  <a href="https://jasirvoriya.github.io/cozyting/#video">演示视频</a> ·
-  <a href="https://cozyting.pages.dev/v1/download/latest">下载最新 APK</a> ·
-  <a href="https://github.com/JasirVoriya/cozyting/releases">GitHub Releases</a> ·
-  <a href="https://github.com/JasirVoriya/cozyting/issues">问题反馈</a> ·
+  <a href="https://github.com/JasirVoriya/cozyting">上游仓库</a> ·
+  <a href="https://github.com/JasirVoriya/cozyting/releases">上游 Releases</a> ·
+  <a href="https://jasirvoriya.github.io/cozyting/">上游官网</a> ·
   <a href="https://jasirvoriya.github.io/cozyting/architecture.html">交互式架构图</a> ·
   <a href="docs/COMPATIBILITY.md">设备兼容矩阵</a> ·
-  <a href="CHANGELOG.md">更新日志</a> ·
-  <a href="#支持窝爱听">赞赏支持</a>
+  <a href="CHANGELOG.md">更新日志</a>
 </p>
 
 <p>
-  <a href="https://github.com/JasirVoriya/cozyting/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/JasirVoriya/cozyting/actions/workflows/ci.yml/badge.svg"></a>
-  <a href="https://github.com/JasirVoriya/cozyting/actions/workflows/pages.yml"><img alt="GitHub Pages" src="https://github.com/JasirVoriya/cozyting/actions/workflows/pages.yml/badge.svg"></a>
-  <a href="https://github.com/JasirVoriya/cozyting/releases"><img alt="Download Releases" src="https://img.shields.io/badge/Download-Latest%20APK-E56D48?style=flat-square&logo=github&logoColor=white"></a>
-  <a href="#支持窝爱听"><img alt="请作者喝杯热茶" src="https://img.shields.io/badge/Sponsor-%E8%B5%9E%E8%B5%8F%E6%94%AF%E6%8C%81-E56D48?style=flat-square&logo=githubsponsors&logoColor=white"></a>
-  <a href="LICENSE"><img alt="License: AGPL-3.0-only" src="https://img.shields.io/badge/License-AGPL--3.0--only-1F2430?style=flat-square&logo=gnu&logoColor=white"></a>
-  <img alt="Android 10+ (API 29-36)" src="https://img.shields.io/badge/Android-10%2B%20(API%2029--36)-3DDC84?style=flat-square&logo=android&logoColor=white">
-  <img alt="macOS 14.2+ Native Client (Process Tap)" src="https://img.shields.io/badge/macOS-14.2%2B%20Process%20Tap-0A84FF?style=flat-square&logo=apple&logoColor=white">
-  <img alt="iOS FFI Ready · SwiftUI Planned" src="https://img.shields.io/badge/iOS-Core%20Ready%20%C2%B7%20SwiftUI%20Planned-1F2430?style=flat-square&logo=apple&logoColor=white">
+  <img alt="Android Stable" src="https://img.shields.io/badge/Android-Stable-3DDC84?style=flat-square">
+  <img alt="Windows Beta" src="https://img.shields.io/badge/Windows-Beta-E56D48?style=flat-square">
+  <img alt="License: AGPL-3.0-only" src="https://img.shields.io/badge/License-AGPL--3.0--only-1F2430?style=flat-square">
+  <img alt="Upstream: JasirVoriya/cozyting" src="https://img.shields.io/badge/Upstream-JasirVoriya%2Fcozyting-0EA5E9?style=flat-square">
   <img alt="Pure LAN · Zero Cloud" src="https://img.shields.io/badge/Network-Pure%20LAN%20%C2%B7%20Zero%20Cloud-0EA5E9?style=flat-square">
   <img alt="Multi-Room Up to 63 Speakers" src="https://img.shields.io/badge/Multi--Room-Up%20to%2063%20Speakers-10B981?style=flat-square">
 </p>
 
 </div>
+
+## 这个仓库是什么
+
+本仓库是 [JasirVoriya/cozyting](https://github.com/JasirVoriya/cozyting)（原作者：JasirVoriya）的**个人二次开发分支**，基于上游提交 `2536a48` 分叉。
+
+核心变化只有一句话：**在原版 Android 投送能力之上，补了一个 Windows 桌面投送端，并把本机与音箱的同步延迟调到了我实际听感上“几乎完全同步”的水平。**
+
+## 两个平台的使用建议（重要）
+
+| 平台 | 状态 | 建议 |
+| --- | --- | --- |
+| **Android（APK）** | ✅ 稳定可用 | 日常主力使用没问题，原版功能完整保留并有增强 |
+| **Windows（exe）** | ⚠️ Beta | **bug 较多，不建议当主力工具**。适合尝鲜、折腾、帮忙反馈问题 |
+
+> Windows 端在 Linux 上交叉编译产出，真机验证覆盖面有限，偶发无声、界面状态不同步、切源卡顿等问题仍可能出现。需要稳定投送体验时，请优先用 Android 端。
+
+## 实测体验：延迟真的很低
+
+我长期使用的实际感受是：**手机 / 电脑发声与音箱发声之间延迟极低，几乎听不出先后，接近完全同步。**
+
+这来自两条链路配合：
+
+- **共享 AAC 时间线**：所有音箱跑同一条 PTS 时间线、共享一个 `TIME_OFFSET`，多台音箱之间不会互相错位。
+- **本机闭环对齐**：本机出声不按固定延迟硬编码，而是实时向“音箱实测延迟”收敛，误差超阈值时做补静音或丢帧的毫米级微调。
+
+> 说明：以上是**主观听感结论**，不是实验室仪器测量值。界面 HUD 上的毫秒数是发送端端到端估计口径（含编码、网络、音箱解码），会比“耳朵感知的偏差”偏大，两者不要混为一谈。
+
+## 目前还没做好的地方
+
+- **左右立体声声道分离尚未调通**。协议侧的 `SET_CHANNEL` 声道下发接口已经接好，但双箱左 / 右分离效果还不正确，当前会软回退为全轨播放，不影响正常出声。这块仍在排查，暂不建议依赖。
+
+## 本分支相对上游做了什么
+
+### 一、上游原版已有能力（完整保留）
+
+- 任意 Android 手机（华为 / 三星 / OPPO / vivo / 一加 / Pixel 等）免 Root、免登录小米账号投送到小爱 / 小米音箱
+- 纯局域网直连、零云端、不上传任何音频数据
+- 单 App 音频隔离：只投指定音乐 App 的声音，微信语音与系统通知不串音
+- 多音箱同频同步，最多 63 台
+- 4 档延迟热切（标准 / 均衡 / 低延迟 / 极速）
+- macOS 14.2+ 原生客户端（Core Audio Process Tap）
+- 共享 Rust core（`core/`）+ 跨端诊断 CLI（`cli/`）
+- 协议栈：mDNS 发现 → 8899 控制通道 → WFD RTSP → RTP/MPEG-TS
+
+### 二、本分支新增
+
+**Windows 桌面投送端（全新模块 `desktop/`）**
+
+- WASAPI 系统声音回环采集（抓默认播放设备的混音）
+- Media Foundation AAC-LC 编码（裸 AU，无 ADTS，码率逐档回退）
+- 本地音乐文件播放器：symphonia 解码 flac / mp3 / ogg / wav，内嵌歌词解析并居中滚动显示
+- 本机同步出声（本地监听）：环形缓冲 + 独立喂送线程 + 闭环延迟对齐
+- 麦克风声学延迟探针：FFT 互相关测音箱端到端声延迟，回写为对齐目标
+- 每台设备独立音量、单台延迟手动微调
+- Apple Design 风格界面，明暗双主题跟随系统
+- 配置持久化（`%APPDATA%\AirPlay\settings.ini`）与日志（`%APPDATA%\AirPlay\airplay.log`）
+
+**协议核心（`core/`）优化**
+
+- 单连接预静音：把「建连 → SetVolume → CLOSE → 等 300ms → 再建连」合并为一次引导，消除“有时要等十多秒才连上”的固定开销
+- 立体声组 `SET_CHANNEL` 声道下发路径（接口就绪，效果待修）
+- 延迟分解统计：分别输出端到端估计、提前量、时钟偏移、PTS、通道容量，便于定位虚高来源
+
+**Android 端增强**
+
+- Apple Design 主题过渡、语义色扩展、投送 HUD（协议 / 码率 / 延迟）
+- 首页手机输出胶囊热切换、本机输出改为设备行勾选
+- 品牌统一为 AirPlay，应用 ID 改为 `com.airplay.app`，图标换为投送符
+- 下线原版的版本更新检查与作者信息入口
+
+## 仓库结构
+
+| 目录 | 说明 |
+| --- | --- |
+| `core/` | 共享 Rust 协议核心：mDNS / 8899 控制 / RTSP / RTP / 时间线与延迟 |
+| `cli/` | 跨端诊断命令行工具 |
+| `android/` | Android 客户端 |
+| `apple/` | macOS / iOS 客户端 |
+| `desktop/` | **本分支新增**：Windows 桌面投送端（egui） |
+| `docs/` `design/` `scripts/` `infra/` | 文档、设计令牌、构建脚本、部署 |
+
+## 上游与许可
+
+- **上游仓库**：<https://github.com/JasirVoriya/cozyting> · **原作者**：JasirVoriya
+- **分叉基线**：`2536a48`
+- **本分支维护者**：a14250 · 修改时间：2026-12
+- **许可证**：[AGPL-3.0-only](LICENSE)，与上游一致、未更改。本分支全部新增与修改代码同样以 AGPL-3.0-only 授权。上游版权声明完整保留。
+- 本分支与上游作者无隶属、授权或认可关系。逐项改动见 [`FORK_NOTICE.md`](FORK_NOTICE.md)。
+
+---
+
 
 > **窝爱听（CozyTing）是什么？**
 > **窝爱听（CozyTing）** 是一款免费开源的第三方 **MiPlay 局域网音频投送客户端**（支持 **Android 10+** 与原生 **macOS 14.2+ 菜单栏客户端**，iOS 端基于同一共享 Rust 核心规划推进中）。它让**华为、三星、OPPO、vivo、一加、Pixel 等任意 Android 手机，以及无需虚拟声卡的 Mac（Core Audio Process Tap 原生单 App 隔离与本机静音）**都能免 Root、免登录小米账号，通过家庭 Wi-Fi 局域网直接将指定音乐 App（如网易云音乐、QQ 音乐、Apple Music、Spotify、汽水音乐、小宇宙等）的声音高保真投送到家里一台或多台支持 MiPlay 协议的小米 / 小爱音箱（最多支持 63 台同频同步播放），真正做到**「只投音乐、不串杂音、零云端隐私直连」**。
@@ -48,7 +131,7 @@
 >
 > 🏠 **为什么叫「窝爱听」？** 忙碌一天深夜回到自己温暖的小窝，点亮一盏暖灯，打开喜欢的歌单让音乐自然流满房间、卸下疲惫——不被手机品牌生态拦在门外，也不被微信工作语音与系统通知打断。这正是「窝爱听 / CozyTing」与暖灯小屋图标的由来。
 >
-> 📦 **立即获取**：优先 **[CDN 直链下载最新 APK](https://cozyting.pages.dev/v1/download/latest)**；亦可前往 **[GitHub Releases](https://github.com/JasirVoriya/cozyting/releases)** 获取 Android 安装包或桌面端诊断工具 `cozyting-cli`。
+> 📦 **获取方式**：本分支不单独分发 APK，原版安装包与诊断工具请前往上游 **[GitHub Releases](https://github.com/JasirVoriya/cozyting/releases)**；本分支 Windows 端需自行按 `desktop/README.md` 交叉编译，或见 Releases 中的 Beta 包。
 > 📑 **快速导航**：[一分钟看懂窝爱听](#-一分钟看懂窝爱听) · [解决哪些痛点](#一解决哪些痛点) · [核心功能一览](#二核心功能一览) · [界面实机一览](#三界面实机一览深色--浅色双主题) · [3 步快速上手](#四3-步快速上手普通用户) · [常见问题 FAQ](#五常见问题faq) · [技术架构与开发者指南](#六技术架构与核心实现)
 
 ---
@@ -304,6 +387,7 @@ cd android && ./gradlew --no-daemon test lintStandardDebug
 ## 九、许可与免责声明
 
 - **开源许可证**：本项目采用 **[GNU Affero General Public License v3.0 (AGPL-3.0-only)](LICENSE)** 开源发布。
+- **上游归属（Fork 声明）**：本仓库为 [JasirVoriya/cozyting](https://github.com/JasirVoriya/cozyting) 的二次开发 Fork，上游原作者为 JasirVoriya，上游版权与许可声明完整保留于本仓库 `LICENSE` 及各源文件头部。本 Fork 在 `2536a48` 基线之上新增 Windows 桌面投送端（`desktop/`）并做了延迟与稳定性优化，新增与修改部分同样以 AGPL-3.0-only 授权。本 Fork 维护者：a14250。
 - **非官方与互操作性声明**：本项目为独立的第三方开源客户端实现，仅用于局域网设备互操作性与音频投送技术研究。本项目与小米集团（Xiaomi）及其关联公司没有任何隶属、授权、认可或合作关系。文中所提及的产品名称、协议名称或商标均归其各自所有者所有。
 - **隐私与网络边界**：仅捕获用户授权的音频流，不采集屏幕图像或麦克风，音频投送全程在本地局域网直连运行；应用内置的公开版本更新检测仅每 24 小时匿名只读拉取一次公开静态清单（强制 HTTPS + SHA-256 与签名校验，零遥测、不上传任何设备或局域网数据）。
 

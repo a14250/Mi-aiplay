@@ -1,7 +1,16 @@
-# AirPlay for Windows
+# AirPlay for Windows（Beta）
 
-把 Windows 的系统声音（WASAPI 回环）投送到同一局域网的米家 / 小爱音箱。
-协议实现直接复用 `../core`（与 Android 端同一套 Rust core），桌面端只负责采集、编码和界面。
+把 Windows 的系统声音（WASAPI 回环）或本地音乐文件投送到同一局域网的米家 / 小爱音箱。
+协议实现直接复用 `../core`（与 Android 端同一套 Rust core），桌面端只负责采集、解码、编码和界面。
+
+> ⚠️ **Beta 状态**：本桌面端在 Linux 上交叉编译产出，真机验证覆盖面有限，**bug 较多，不建议作为主力投送工具**。
+> 已知问题包括偶发无声、界面状态不同步、投送中切源需要先停止会话、左右立体声分离尚未调通（会软回退全轨）。
+> 稳定使用请优先选择 Android 端。
+
+> **上游归属**：本桌面端是 [JasirVoriya/cozyting](https://github.com/JasirVoriya/cozyting)（AGPL-3.0-only）的二次开发 Fork 新增模块，
+> 上游原作者 JasirVoriya，上游仓库 <https://github.com/JasirVoriya/cozyting>，基线提交 `2536a48`。
+> 本目录新增与修改代码以 AGPL-3.0-only 授权，整体许可证见根目录 [`../LICENSE`](../LICENSE)。
+> 本 Fork 维护者：a14250。
 
 ## 链路
 
@@ -44,6 +53,8 @@ export PATH="$HOME/tools/llvm-mingw-20240619-ucrt-ubuntu-20.04-x86_64/bin:$PATH"
 
 ## 已知边界
 
+- **左右立体声声道分离未调通**：`SET_CHANNEL` 已下发，但分离效果不正确，当前软回退为全轨播放。
+- 投送进行中切换音频源（系统声音 ↔ 本地音乐）会先停止会话再重启，不是无缝热切换。
 - 只在 Linux 上交叉编译、**未在真机 Windows 上跑过**；首次运行请先看日志里的 `WASAPI 回环就绪` 与
   `连接就绪 Nms` 两行。
 - 独占模式（exclusive mode）的声卡不走回环；把播放设备切回共享模式即可。
