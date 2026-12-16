@@ -428,6 +428,16 @@ mod android {
     }
 
     #[no_mangle]
+    pub extern "system" fn Java_com_cozyting_app_NativeBridge_teardown(
+        mut env: JNIEnv,
+        _c: JClass,
+        ips: JString,
+    ) -> jstring {
+        let list = jstr(&mut env, &ips);
+        out(&mut env, engine::teardown_ips_tsv(&list))
+    }
+
+    #[no_mangle]
     pub extern "system" fn Java_com_cozyting_app_NativeBridge_compareVersions(
         mut env: JNIEnv,
         _c: JClass,

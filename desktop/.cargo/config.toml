@@ -1,3 +1,19 @@
-[target.x86_64-pc-windows-gnu]
-linker = "/home/user/tools/bin/x86_64-w64-mingw32-gcc"
-rustflags = ["-Lnative=/home/user/tools/mingw-libs", "-Clink-arg=-Wl,--allow-multiple-definition"]
+# 交叉编译到 Windows（x86_64-pc-windows-gnu）的本地配置模板。
+#
+# ⚠️ 这里不要提交个人机器的绝对路径。
+# 推荐直接用 `desktop/build-windows.sh`：脚本会自动注入 linker 与 RUSTFLAGS，
+# 无需本文件。
+#
+# 若要手工 `cargo build`，按下面模板改成自己机器上的路径：
+#
+# [target.x86_64-pc-windows-gnu]
+# linker = "/path/to/llvm-mingw/bin/x86_64-w64-mingw32-gcc"
+# rustflags = [
+#   "-Lnative=/path/to/mingw-libs",
+#   "-Clink-arg=-Wl,--allow-multiple-definition",
+# ]
+#
+# 说明：
+# - llvm-mingw 自带 UCRT 与 mingw 运行库，不需要额外安装 MSVC。
+# - `mingw-libs` 用于放置 compiler-rt builtins / libunwind，顶替 libgcc 与 libgcc_eh，
+#   否则 GNU 链接器会因这两者报 undefined reference。

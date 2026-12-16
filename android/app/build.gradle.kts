@@ -35,8 +35,8 @@ android {
         applicationId = "com.airplay.app"
         minSdk = 29
         targetSdk = 36
-        versionCode = 45
-        versionName = "0.9.19"
+        versionCode = 47
+        versionName = "0.9.21"
         ndk { abiFilters += listOf("arm64-v8a") }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("boolean", "IS_ACCEPTANCE", "false")

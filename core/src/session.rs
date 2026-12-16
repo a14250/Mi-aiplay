@@ -1,6 +1,9 @@
 //! 可运行的投送会话：N 台音箱、一条共享 AAC 时间线、一个共享 TIME_OFFSET。
 //!
 //! 会话流程：
+//!
+//! [Fork 修改] 本文件在 JasirVoriya/cozyting 基线 `2536a48` 上做了局部修改（单连接预静音合并、
+//! 立体声组声道下发、延迟统计等），整体仍以 AGPL-3.0-only 授权。维护者：a14250。
 //! - 每台音箱：8899 引导 → `preparePlayback` → 绑定 UDP 计时 + 反向 TCP 监听 → `Open` → 接受 RTSP/辅助/音频三条回连
 //!   → RTSP 握手到 `PLAY` → `TIME_OFFSET`（组共享）→ 运行期控制（心跳/音量/通知）→ 媒体写线程；
 //! - 组同步：最后一台到达 `PLAY` 时预读 14 个 AU，然后取 `offset = now + delay`；
@@ -358,7 +361,7 @@ impl ReceiverHandle {
     }
 
     /// 运行期 TIME_OFFSET（RTSP，CSeq 从 6 递增）。恢复播放或切歌时先对每个成员下发新的 `TIME_OFFSET`，不阻塞等待应答。
-    fn send_time_offset(&self, offset: i64) -> Result<u32> {
+    pub(crate) fn send_time_offset(&self, offset: i64) -> Result<u32> {
         let cseq = self.rtsp_cseq.fetch_add(1, Ordering::SeqCst);
         let msg = self.rtsp.time_offset(cseq, offset);
         self.rtsp_writer.lock().unwrap().write_all(&msg)?;
@@ -374,9 +377,50 @@ impl ReceiverHandle {
             && now_us() - self.last_rx_us.load(Ordering::Relaxed) < timeout.as_micros() as i64
     }
 
+    /// 拆流：**先协议后 TCP**，且协议部分必须尽力送达。
+    ///
+    /// 只做 TCP shutdown 的后果已在真机复现：音箱停在 mirroring 态，手机自带 MiPlay
+    /// 投送列表里搜不到它（要等固件会话超时或重启音箱才恢复）。所以这里按顺序做：
+    /// 1. RTSP `SET_PARAMETER wfd_trigger_method: TEARDOWN`（WFD 标准源端拆流）；
+    /// 2. 私有控制通道 `CLOSE(0x0002)`，失败重试一次；
+    /// 3. 留 ~90ms 给音箱落盘，再强制断 TCP。
     fn shutdown(&self, send_close: bool) {
         self.alive.store(false, Ordering::Relaxed);
-        if send_close { let _ = self.runtime.close(); std::thread::sleep(Duration::from_millis(50)); }
+        if send_close {
+            let cseq = self.rtsp_cseq.fetch_add(1, Ordering::SeqCst);
+            let msg = self.rtsp.teardown_trigger(cseq);
+            match self.rtsp_writer.lock() {
+                Ok(mut w) => {
+                    let _ = w.write_all(&msg);
+                    let _ = w.flush();
+                }
+                Err(_) => log::warn!("[{}] WFD TEARDOWN 写锁获取失败", self.ip),
+            }
+            let mut closed = None;
+            for attempt in 0..2 {
+                match self.runtime.close() {
+                    Ok(seq) => {
+                        closed = Some(seq);
+                        break;
+                    }
+                    Err(e) => {
+                        if attempt == 0 {
+                            log::warn!("[{}] CLOSE 失败（{e}），重试", self.ip);
+                            std::thread::sleep(Duration::from_millis(30));
+                        }
+                    }
+                }
+            }
+            match closed {
+                Some(seq) => {
+                    log::info!("[{}] teardown 已下发: WFD TEARDOWN cseq={cseq} + CLOSE seq={seq}", self.ip);
+                    self.stats.lock().unwrap().notifies.push(format!("{}ms teardown close={seq}", now_us() / 1000));
+                }
+                None => log::warn!("[{}] teardown: CLOSE 两次都未送达，仅剩 TCP 断开", self.ip),
+            }
+            // 让音箱把 CLOSE 落盘再断链；不加这段时断得太快，音箱偶发收不到。
+            std::thread::sleep(Duration::from_millis(90));
+        }
         self.runtime.shutdown_socket();
         for s in &self.sockets { let _ = s.shutdown(Shutdown::Both); }
         self.timer_stop.store(true, Ordering::Relaxed);
@@ -597,6 +641,22 @@ pub fn resolve_ref_function_for_join(current: &str, receivers_already_in_group: 
         "" => "single_room".into(),
         other => other.to_string(),
     }
+}
+
+/// 事后释放一台音箱：新建控制连接（不做 OPEN），只发 CLOSE 清掉落单的 mirroring 会话。
+///
+/// 用于「投送结束 / 崩溃 / 失败之后，手机自带 MiPlay 搜不到音箱」的恢复：
+/// 会话句柄已经丢了也能执行，因为只需要 8899 控制通道的一次引导 + CLOSE。
+pub fn release_session(ip: Ipv4Addr, id: &SourceIdentity, mode: AuthMode) -> Result<u16> {
+    let (ctl, route) = connect_bootstrapped(ip, id, mode)?;
+    let rt = ctl.runtime_writer();
+    let seq = rt.close()?;
+    std::thread::sleep(Duration::from_millis(40));
+    let _ = rt.close();
+    std::thread::sleep(Duration::from_millis(40));
+    ctl.tcp_shutdown_only();
+    log::info!("[{ip}] release_session route={route} CLOSE seq={seq}");
+    Ok(seq)
 }
 
 /// 只做引导 + 设音量 + CLOSE，不建立播放会话。返回 (原音量, ACK 音量)。
@@ -1293,6 +1353,22 @@ impl CastSession {
             .map(|r| (r.ip, r.set_volume(v))).collect()
     }
 
+    /// 单台延迟微调：只对指定设备下发独立 TIME_OFFSET（组基准偏移 + 该台微调 ms）。
+    /// 正值=该台延后播放，负值=提前；不影响其它成员。
+    pub fn set_receiver_delay_offset(&self, ip: Ipv4Addr, offset_ms: i32) -> Result<()> {
+        let base = self.inner.offset.load(Ordering::SeqCst);
+        let adjusted = base + offset_ms as i64 * 1000;
+        let rs = self.inner.receivers.lock().unwrap();
+        let Some(r) = rs
+            .iter()
+            .find(|r| r.ip == ip && r.alive.load(Ordering::Relaxed))
+        else {
+            return Err(Error::Protocol(format!("{ip} 不在线，无法下发延迟微调")));
+        };
+        r.send_time_offset(adjusted)?;
+        Ok(())
+    }
+
     /// 暂停：先停发媒体，再对每台发 8899 Pause(0x0004)。
     pub fn pause(&self) -> Vec<(Ipv4Addr, Result<u16>)> {
         let _g = self.inner.control_lock.lock().unwrap();
@@ -1491,9 +1567,14 @@ impl CastSession {
 
     pub fn stop(&self) {
         self.inner.stop.store(true, Ordering::Relaxed);
+        // 先拆流、后 join：媒体线程可能正卡在网络写或 feed 等待上，
+        // 让它先拆会把 CLOSE 拖到进程被杀之后，音箱就留在 mirroring 态。
+        for r in self.inner.receivers.lock().unwrap().iter() { r.shutdown(true); }
         if let Some(t) = self.media_thread.lock().unwrap().take() { let _ = t.join(); }
         if let Some(t) = self.supervisor.lock().unwrap().take() { let _ = t.join(); }
+        // 再补一轮（防止 join 期间有成员被重新加回来）
         for r in self.inner.receivers.lock().unwrap().iter() { r.shutdown(true); }
+        self.inner.receivers.lock().unwrap().clear();
     }
 }
 

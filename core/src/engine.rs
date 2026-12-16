@@ -304,6 +304,35 @@ pub fn safety_probe_json(ip: &str) -> String {
     }
 }
 
+/// 事后释放一批音箱（串行）：逐台建控制连接、只发 CLOSE，把上次投送遗留的
+/// mirroring 会话清掉。**不做 OPEN、不建播放会话**，所以对正在投送的其它音箱无影响。
+///
+/// `ips` 支持逗号 / 空白分隔。返回 `ok=ip,ip\tfail=ip:原因`。
+pub fn teardown_ips_tsv(ips: &str) -> String {
+    let mode = current_auth_mode();
+    let mut ok: Vec<String> = vec![];
+    let mut fail: Vec<String> = vec![];
+    for tok in ips.split([',', ';', ' ', '\n', '\r', '\t']).filter(|s| !s.trim().is_empty()) {
+        match tok.trim().parse::<Ipv4Addr>() {
+            Ok(ip) => {
+                let r = std::panic::catch_unwind(|| {
+                    crate::session::release_session(ip, &SourceIdentity::default(), mode)
+                });
+                match r {
+                    Ok(Ok(_)) => ok.push(ip.to_string()),
+                    Ok(Err(e)) => {
+                        log::warn!("[{ip}] release failed: {e}");
+                        fail.push(format!("{ip}:{e}"));
+                    }
+                    Err(_) => fail.push(format!("{ip}:panic")),
+                }
+            }
+            Err(_) => fail.push(format!("{}:bad ip", tok.trim())),
+        }
+    }
+    format!("ok={}\tfail={}", ok.join(","), fail.join(","))
+}
+
 // ---------------------------------------------------------------------------
 // 引擎生命周期与媒体喂入
 // ---------------------------------------------------------------------------

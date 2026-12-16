@@ -3,6 +3,9 @@
 //! Windows 下：WASAPI 回环（抓系统正在播的声音）→ 重采样到 48k 立体声 PCM16
 //! → Media Foundation AAC-LC 编码 → 每帧一个裸 AU 推给 core。
 //! 其它平台：按 21.3ms 节奏推静音帧，仅用于本机逻辑自检。
+//!
+//! Copyright (c) 2026 a14250。本文件为 cozyting Fork 修改模块，
+//! 基于 JasirVoriya/cozyting (AGPL-3.0-only)，以 AGPL-3.0-only 授权。
 
 use cozyting_core::session::CapturedAu;
 use std::sync::atomic::AtomicBool;
@@ -13,7 +16,17 @@ use std::time::Instant;
 #[cfg(windows)]
 mod mf;
 #[cfg(windows)]
+mod monitor;
+#[cfg(windows)]
+mod player;
+pub mod probe;
+#[cfg(windows)]
 mod wasapi;
+
+pub use monitor::LocalMonitor;
+pub use probe::{ProbeShared, ProbeSide};
+#[cfg(windows)]
+pub use player::{load_lyric_lines, PlayerState, RepeatMode};
 
 pub const FRAME_SAMPLES: usize = 1024;
 pub const SAMPLE_RATE: u32 = 48_000;
@@ -26,6 +39,7 @@ pub struct AudioStatus {
     pub bits: u16,
     pub kbps: f32,
     pub frames: u64,
+    pub bytes: u64,
     pub running: bool,
     pub error: String,
 }
@@ -90,17 +104,53 @@ fn to_i16(v: f32) -> i16 {
     (v * 32767.0).round() as i16
 }
 
+/// 投送音频源：系统声音回环 / 本地音乐文件。
+#[cfg(windows)]
+#[derive(Clone, Copy, PartialEq, Eq, Default)]
+pub enum AudioSource {
+    #[default]
+    Loopback,
+    File,
+}
+
 pub fn spawn(
     tx: SyncSender<CapturedAu>,
     stop: Arc<AtomicBool>,
     status: Arc<Mutex<AudioStatus>>,
+    monitor: Option<Arc<Mutex<LocalMonitor>>>,
+    probe: Option<Arc<ProbeShared>>,
+    bitrate_bps: u32,
+    source: AudioSource,
+    player: Option<Arc<Mutex<PlayerState>>>,
 ) -> std::thread::JoinHandle<()> {
     std::thread::Builder::new()
         .name("airplay-audio".into())
         .spawn(move || {
             #[cfg(windows)]
             {
-                if let Err(e) = wasapi::run(tx.clone(), stop.clone(), status.clone()) {
+                let result = match source {
+                    AudioSource::Loopback => wasapi::run(
+                        tx.clone(),
+                        stop.clone(),
+                        status.clone(),
+                        monitor,
+                        probe,
+                        bitrate_bps,
+                    ),
+                    AudioSource::File => match player {
+                        Some(p) => player::run_file_source(
+                            tx.clone(),
+                            stop.clone(),
+                            status.clone(),
+                            monitor,
+                            probe,
+                            bitrate_bps,
+                            p,
+                        ),
+                        None => Err("未初始化播放器".into()),
+                    },
+                };
+                if let Err(e) = result {
                     if let Ok(mut s) = status.lock() {
                         s.error = e.clone();
                         s.running = false;
@@ -155,5 +205,49 @@ impl BitrateMeter {
         };
         self.last_t = Instant::now();
         self.last_bytes = total_bytes;
+    }
+}
+
+/// 公用：把累积的 PCM 缓冲按 1024 帧切块编码成 AAC AU 推给 core。
+/// 环回采集与本地音乐解码共用同一条编码链路。
+#[cfg(windows)]
+pub fn flush_pcm(
+    pcm: &mut Vec<i16>,
+    encoder: &mut mf::Encoder,
+    tx: &SyncSender<CapturedAu>,
+    monitor: &Option<Arc<Mutex<LocalMonitor>>>,
+    probe: &Option<Arc<ProbeShared>>,
+    bytes_total: &mut u64,
+    frames_total: &mut u64,
+) {
+    const CHUNK: usize = FRAME_SAMPLES * 2;
+    while pcm.len() >= CHUNK {
+        let frame: Vec<i16> = pcm.drain(..CHUNK).collect();
+        if let Some(m) = monitor {
+            if let Ok(m) = m.lock() {
+                m.write_i16(&frame);
+            }
+        }
+        if let Some(p) = probe {
+            p.push_ref_i16(&frame);
+        }
+        match encoder.encode(&frame) {
+            Ok(aus) => {
+                for au in aus {
+                    *bytes_total += au.len() as u64;
+                    let pkt = CapturedAu {
+                        capture_us: cozyting_core::clock::now_us(),
+                        aac: au,
+                    };
+                    if tx.send(pkt).is_err() {
+                        return;
+                    }
+                    *frames_total += 1;
+                }
+            }
+            Err(e) => {
+                crate::logs::loge!("AAC 编码失败：{e}");
+            }
+        }
     }
 }

@@ -1,6 +1,9 @@
 //! WASAPI 回环采集：抓默认播放设备正在输出的混音（系统声音），含静音补帧保活。
+//!
+//! Copyright (c) 2026 a14250。本文件为 cozyting Fork 修改模块，
+//! 基于 JasirVoriya/cozyting (AGPL-3.0-only)，以 AGPL-3.0-only 授权。
 
-use super::{BitrateMeter, AudioStatus, FRAME_SAMPLES, SAMPLE_RATE};
+use super::{BitrateMeter, AudioStatus, LocalMonitor, ProbeShared, FRAME_SAMPLES, SAMPLE_RATE};
 use crate::logs::{loge, logi, logw};
 use cozyting_core::session::CapturedAu;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -21,6 +24,9 @@ pub fn run(
     tx: SyncSender<CapturedAu>,
     stop: Arc<AtomicBool>,
     status: Arc<Mutex<AudioStatus>>,
+    monitor: Option<Arc<Mutex<LocalMonitor>>>,
+    probe: Option<Arc<ProbeShared>>,
+    bitrate_bps: u32,
 ) -> Result<(), String> {
     unsafe {
         let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
@@ -57,7 +63,7 @@ pub fn run(
             .GetService()
             .map_err(|e| format!("GetService(IAudioCaptureClient): {e}"))?;
 
-        let mut encoder = super::mf::Encoder::new(192_000).map_err(|e| format!("AAC 编码器: {e}"))?;
+        let mut encoder = super::mf::Encoder::new(bitrate_bps).map_err(|e| format!("AAC 编码器: {e}"))?;
 
         if let Ok(mut s) = status.lock() {
             s.device = "默认播放设备（系统声音回环）".into();
@@ -93,7 +99,7 @@ pub fn run(
                     // 系统无声：按 21.3ms 节奏补静音帧，避免音箱侧判定超时断流。
                     while last_emit.elapsed() >= Duration::from_millis(21) {
                         pcm.resize(FRAME_SAMPLES * 2, 0);
-                        flush_frames(&mut pcm, &mut encoder, &tx, &mut bytes_total, &mut frames_total)?;
+                        flush_frames(&mut pcm, &mut encoder, &tx, &mut bytes_total, &mut frames_total, &monitor, &probe)?;
                         last_emit += Duration::from_millis(21);
                     }
                 }
@@ -138,7 +144,7 @@ pub fn run(
             }
             let _ = capture.ReleaseBuffer(frames);
             last_emit = Instant::now();
-            flush_frames(&mut pcm, &mut encoder, &tx, &mut bytes_total, &mut frames_total)?;
+            flush_frames(&mut pcm, &mut encoder, &tx, &mut bytes_total, &mut frames_total, &monitor, &probe)?;
 
             if let Ok(mut s) = status.lock() {
                 s.frames = frames_total;
@@ -178,10 +184,20 @@ fn flush_frames(
     tx: &SyncSender<CapturedAu>,
     bytes_total: &mut u64,
     frames_total: &mut u64,
+    monitor: &Option<Arc<Mutex<LocalMonitor>>>,
+    probe: &Option<Arc<ProbeShared>>,
 ) -> Result<(), String> {
     const CHUNK: usize = FRAME_SAMPLES * 2;
     while pcm.len() >= CHUNK {
         let frame: Vec<i16> = pcm.drain(..CHUNK).collect();
+        if let Some(m) = monitor {
+            if let Ok(m) = m.lock() {
+                m.write_i16(&frame);
+            }
+        }
+        if let Some(p) = probe {
+            p.push_ref_i16(&frame);
+        }
         match encoder.encode(&frame) {
             Ok(aus) => {
                 for au in aus {

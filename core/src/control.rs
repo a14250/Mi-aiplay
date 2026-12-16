@@ -754,7 +754,12 @@ impl RuntimeWriter {
     }
     pub fn write_with_seq(&self, f: Frame) -> Result<()> {
         let mut w = self.writer.lock().unwrap();
-        if crate::clock::now_us() < w.mute_until.load(std::sync::atomic::Ordering::Relaxed) { return Ok(()) }
+        // 静音窗口只压媒体/元数据帧；CLOSE、HEARTBEAT 这类控制帧不能被吞，
+        // 否则拆流时 CLOSE 会静默丢掉，音箱一直留在 mirroring 态。
+        let must_pass = matches!(f.command, c::CLOSE | c::HEARTBEAT);
+        if !must_pass && crate::clock::now_us() < w.mute_until.load(std::sync::atomic::Ordering::Relaxed) {
+            return Ok(());
+        }
         w.put(&f)?;
         w.w.flush()?;
         Ok(())

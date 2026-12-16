@@ -3,6 +3,7 @@ package com.cozyting.app.capture
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.projection.MediaProjection
+import android.os.Process
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 
@@ -125,8 +126,9 @@ class MediaProjectionBackend(
                 AudioRecord.Builder()
                     .setAudioFormat(fmt)
                     .setAudioPlaybackCaptureConfig(config)
-                    // 4×chunk ≈ 85ms 紧致捕获环缓，降低捕获侧积压
-                    .setBufferSizeInBytes(maxOf(chunk * 4, minBuf))
+                    // 16×chunk ≈ 341ms 富余捕获环缓：采集线程偶发被抢（GC/热降频/调度抖动）
+                    // 时不会立刻把 HAL 环缓顶溢出而丢音。下游编码已解耦，多攒一点没有副作用。
+                    .setBufferSizeInBytes(maxOf(chunk * 16, minBuf))
                     .build()
             } catch (e: Exception) {
                 lastBuildErr = "AudioRecord 创建失败（可能被拒绝捕获）：${e.message}"
@@ -157,6 +159,8 @@ class MediaProjectionBackend(
         onEvent(status)
 
         captureThread = Thread({
+            // 真正的调度优先级：Thread.priority 只是 Java 层，Linux 实时音频优先级要靠 setThreadPriority。
+            runCatching { Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO) }
             val buf = ByteArray(chunk)
             while (active.get() && isSessionRunning() && captureGen.get() == myGen) {
                 var off = 0

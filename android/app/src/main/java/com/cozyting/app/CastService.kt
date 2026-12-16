@@ -56,8 +56,12 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.UUID
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.CompletableFuture
+import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
@@ -69,9 +73,24 @@ import java.util.concurrent.atomic.AtomicReference
  *
  * Android 14+：用户授权 → mediaProjection FGS → getMediaProjection；不采集麦克风。
  */
+/** 一块待编码 PCM（复用池，避免每帧分配触发 GC）。 */
+private class PcmBlock(val data: ByteArray) {
+    var len: Int = 0
+}
+
 class CastService : Service() {
     companion object {
         const val TAG = "CozyTing"
+        /** 单块 PCM：1024 帧 × 2 声道 × 2 字节 = 4096 字节（21.33ms）。 */
+        const val PCM_BLOCK_BYTES = 4096
+        /** 采集→编码队列深度：24 块 ≈ 512ms 弹性，足够吸收编码抖动而不会积压过头。 */
+        const val PCM_QUEUE_BLOCKS = 24
+        /** 待收尾音箱 IP 的持久化键（进程被杀后靠它补拆流）。 */
+        const val KEY_PENDING_TEARDOWN = "pending_teardown_ips"
+        /** 停投送时等 `NativeBridge.stop`（协议 CLOSE + TCP 收尾）的上限。 */
+        const val STOP_WAIT_MS = 900L
+        /** 按 IP 逐台补 CLOSE 时，主流程等待的上限；超时线程继续跑完。 */
+        const val TEARDOWN_WAIT_MS = 900L
         const val ACTION_START = "com.cozyting.app.START"
         const val ACTION_STOP = "com.cozyting.app.STOP"
         const val ACTION_VOLUME = "com.cozyting.app.VOLUME"
@@ -340,6 +359,20 @@ class CastService : Service() {
     private var pcmPeak = 0
     @Volatile private var activeMuteHandling: AudioCaptureBackend.LocalMuteHandling =
         AudioCaptureBackend.LocalMuteHandling.MANAGED_BY_GLOBAL_STREAM_MUTE
+    /**
+     * 采集 → 编码解耦队列。
+     *
+     * 采集线程（AudioRecord.read）只做一次 4KB 拷贝入队就返回，**绝不在采集线程里等编码器**；
+     * 编码、本机出声旁路、探针统计全部搬到独立线程消费。这样编码器偶发变慢（GC、热降频、
+     * MediaCodec 内部抖动）不会再让采集线程阻塞、把 85ms 的 AudioRecord 环缓顶溢出，
+     * 也就不会出现「播几首歌后开始一段段卡顿」。
+     */
+    private val pcmQueue = ArrayBlockingQueue<PcmBlock>(PCM_QUEUE_BLOCKS)
+    private val pcmPool = ConcurrentLinkedQueue<PcmBlock>()
+    @Volatile private var pcmEncoderThread: Thread? = null
+    @Volatile private var pcmEncoderRunning = false
+    @Volatile private var pcmQueueDropped = 0L
+    @Volatile private var pcmQueuePeakDepth = 0
     @Volatile private var activeKeepLocalOutput: Boolean = false
     private val switchExecutor = Executors.newSingleThreadExecutor { r -> Thread(r, "capture-switch") }
     private var sessionTracker: NowPlayingTracker? = null
@@ -379,6 +412,79 @@ class CastService : Service() {
             AndroidStreamMusicVolume.fromAttachedContext(applicationContext),
             restoreVolumeIndex = AcceptanceAudioDefaults.restoreLocalVolumeIndex(BuildConfig.IS_ACCEPTANCE),
         )
+        // 上次投送没干净收尾（崩溃 / 被系统杀掉 / 连接失败）→ 启动时补一次 CLOSE。
+        // 音箱侧挂着 mirroring 会话时，手机自带的 MiPlay 投送列表里是搜不到它的。
+        val stale = runCatching { teardownPrefs().getString(KEY_PENDING_TEARDOWN, "").orEmpty() }.getOrDefault("")
+        if (stale.isNotBlank()) {
+            AppLog.i(TAG, "检测到上次未收尾的音箱: $stale → 启动补拆流")
+            main.post {
+                if (running.get()) {
+                    AppLog.i(TAG, "已在投送中，跳过启动补拆流（交给 stopCast 处理）")
+                } else {
+                    teardownSpeakers(parseIps(stale), 0L)
+                }
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- 拆流收尾 -
+
+    private fun teardownPrefs() =
+        applicationContext.getSharedPreferences("cast_teardown", Context.MODE_PRIVATE)
+
+    /** 记录「可能还挂着会话」的音箱 IP，进程被杀后下次启动可兜底补 CLOSE。 */
+    private fun rememberCastingIps(ips: Collection<String>) {
+        val clean = ips.map { it.trim() }.filter { it.isNotEmpty() }
+        if (clean.isEmpty()) return
+        runCatching {
+            val p = teardownPrefs()
+            val cur = parseIps(p.getString(KEY_PENDING_TEARDOWN, "").orEmpty())
+            p.edit().putString(KEY_PENDING_TEARDOWN, (cur + clean).distinct().joinToString(",")).apply()
+        }
+    }
+
+    private fun putRememberedIps(ips: Collection<String>) {
+        runCatching {
+            val clean = ips.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+            val e = teardownPrefs().edit()
+            if (clean.isEmpty()) e.remove(KEY_PENDING_TEARDOWN) else e.putString(KEY_PENDING_TEARDOWN, clean.joinToString(","))
+            e.apply()
+        }
+    }
+
+    /**
+     * 逐台给音箱下发拆流（新建控制连接 + CLOSE，不 OPEN、不重开会话）。
+     *
+     * 为什么必须单独做一遍：`NativeBridge.stop` 只能拆「本进程还活着的句柄」，
+     * 崩溃/被杀/握手失败时根本没有句柄，音箱就一直停在 mirroring 态。
+     * 这里最多等 [waitMs]，超时也让线程自己跑完（非 daemon），绝不 fire-and-forget。
+     */
+    private fun teardownSpeakers(ips: Collection<String>, waitMs: Long) {
+        val clean = ips.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+        if (clean.isEmpty()) return
+        val latch = CountDownLatch(1)
+        Thread({
+            var okList = emptyList<String>()
+            var failList = emptyList<String>()
+            runCatching {
+                val r = NativeBridge.teardown(clean.joinToString(","))
+                AppLog.i(TAG, "teardown ${clean.joinToString(",")} → $r")
+                okList = r.substringAfter("ok=", "").substringBefore('\t')
+                    .split(',').map { it.trim() }.filter { it.isNotEmpty() }
+                failList = r.substringAfter("fail=", "").split(',')
+                    .map { it.trim().substringBefore(':') }.filter { it.isNotEmpty() }
+                failList.forEach { AppLog.w(TAG, "teardown 未确认: $it") }
+            }.onFailure { AppLog.w(TAG, "teardown 异常: ${it.message}") }
+            // 成功的不再留记录；失败的留着，下次启动再补（_ 兜住全部失败的情况）
+            val remain = if (okList.isEmpty() && failList.isEmpty()) clean else failList
+            putRememberedIps(remain)
+            latch.countDown()
+        }, "speaker-teardown").apply {
+            priority = Thread.MAX_PRIORITY
+            isDaemon = false
+            start()
+        }
+        runCatching { latch.await(waitMs, TimeUnit.MILLISECONDS) }
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -454,6 +560,7 @@ class CastService : Service() {
                 val confirmed = intent.getBooleanExtra(EXTRA_VOLUME_CONFIRMED, false)
                 if (ip.isNotEmpty() && running.get() && h != 0L) {
                     addActiveReceiverIps(listOf(ip))
+                    rememberCastingIps(listOf(ip))
                     activeInitialIps = activeReceiverIps().toList()
                     val res = NativeBridge.queueAddReceiver(h, ip)
                     if (reqVol in 0..100) {
@@ -537,6 +644,8 @@ class CastService : Service() {
         if (!running.get()) {
             activeInitialIps = initialIps
             setActiveReceiverIps(initialIps)
+            // 先落盘再建连：这一路要是崩在握手里，下次启动才知道该拆哪台
+            rememberCastingIps(initialIps)
             if (source == "app" && activeScopeMode == CaptureScopeMode.SINGLE_APP) {
                 val earlyPkg = intent?.getStringExtra(EXTRA_TARGET_PACKAGE).orEmpty().trim()
                 val earlyLabel = intent?.getStringExtra(EXTRA_TARGET_LABEL).orEmpty().trim()
@@ -1209,6 +1318,7 @@ class CastService : Service() {
 
     /** 仅停止当前采集后端（保留编码器、MediaProjection 与音箱连接）。 */
     private fun stopCaptureOnlyLocked() {
+        stopPcmEncoderThread()
         val oldBackend = captureBackend
         captureBackend = null
         runCatching { oldBackend?.stop() }
@@ -1277,11 +1387,10 @@ class CastService : Service() {
         return when (result) {
             is AudioCaptureBackend.StartResult.Started -> {
                 lastPcmAtMs = SystemClock.elapsedRealtime()
-        val tid = Thread.currentThread().id
-        if (tid != audioThreadId) {
-            audioThreadId = tid
-            runCatching { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_URGENT_AUDIO) }
-        }
+                pcmQueueDropped = 0
+                pcmQueuePeakDepth = 0
+                pcmQueue.clear()
+                startPcmEncoderThread(enc)
                 startSilenceKeeper(enc)
                 captureBackend = backend
                 activeMuteHandling = result.muteHandling
@@ -1402,10 +1511,67 @@ class CastService : Service() {
         runCatching { m.close() }
     }
 
+    /** 采集线程回调：只做一次拷贝入队，绝不在这里阻塞编码器。 */
     private fun onCapturedPcmFrame(enc: AacEncoder, buf: ByteArray, len: Int) {
         if (paused || !running.get()) return
         lastPcmAtMs = SystemClock.elapsedRealtime()
-        // 旁路给手机本机出声（非阻塞写入，缓冲满即丢帧，绝不拖慢编码/采集）
+        val n = minOf(len, PCM_BLOCK_BYTES)
+        if (n <= 0) return
+        val block = pcmPool.poll() ?: PcmBlock(ByteArray(PCM_BLOCK_BYTES))
+        System.arraycopy(buf, 0, block.data, 0, n)
+        block.len = n
+        // 队列满：丢最旧一块保住最新（宁可跳一小段，也不让采集线程等待）。
+        if (!pcmQueue.offer(block)) {
+            val old = pcmQueue.poll()
+            if (old != null) pcmPool.offer(old)
+            if (!pcmQueue.offer(block)) pcmPool.offer(block)
+            pcmQueueDropped++
+        }
+        val depth = pcmQueue.size
+        if (depth > pcmQueuePeakDepth) pcmQueuePeakDepth = depth
+        pcmEncoderRunning = true
+        val t = pcmEncoderThread
+        if (t == null || !t.isAlive) startPcmEncoderThread(enc)
+    }
+
+    private fun startPcmEncoderThread(enc: AacEncoder) {
+        if (pcmEncoderRunning && pcmEncoderThread?.isAlive == true) return
+        pcmEncoderRunning = true
+        val t = Thread({ pcmEncoderLoop(enc) }, "pcm-encode")
+        t.isDaemon = true
+        pcmEncoderThread = t
+        t.start()
+    }
+
+    private fun stopPcmEncoderThread() {
+        pcmEncoderRunning = false
+        val t = pcmEncoderThread
+        pcmEncoderThread = null
+        if (t != null && t !== Thread.currentThread()) runCatching { t.join(600) }
+        pcmQueue.clear()
+        pcmQueueDropped = 0
+        pcmQueuePeakDepth = 0
+    }
+
+    /** 独立编码线程：本机出声旁路 + 电平探针 + AAC 编码 + pushAac，都在这里做，慢一点也不会丢采集。 */
+    private fun pcmEncoderLoop(enc: AacEncoder) {
+        runCatching {
+            android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_AUDIO)
+        }
+        while (pcmEncoderRunning && running.get()) {
+            val block = try {
+                pcmQueue.poll(50, TimeUnit.MILLISECONDS)
+            } catch (e: InterruptedException) {
+                break
+            }
+            if (block == null) continue
+            runCatching { processPcmBlock(enc, block.data, block.len) }
+            pcmPool.offer(block)
+        }
+    }
+
+    private fun processPcmBlock(enc: AacEncoder, buf: ByteArray, len: Int) {
+        // 旁路给手机本机出声（非阻塞写入，缓冲满即丢帧，绝不拖慢编码）
         localMonitor?.write(buf, len)
         var i = 0
         while (i + 1 < len) {
@@ -1434,7 +1600,13 @@ class CastService : Service() {
             }
         }
         if (blocks % 470 == 0L) {
-            AppLog.i(TAG, "capture blocks=$blocks peak=$pcmPeak aacProduced=${enc.produced}")
+            AppLog.i(
+                TAG,
+                "capture blocks=$blocks peak=$pcmPeak aacProduced=${enc.produced} " +
+                    "queue=${pcmQueue.size}/${PCM_QUEUE_BLOCKS} peakDepth=$pcmQueuePeakDepth " +
+                    "queueDropped=$pcmQueueDropped silentSub=${enc.silentSubstitutions} " +
+                    "codecReset=${enc.codecResets}",
+            )
             pcmPeak = 0
         }
         synchronized(enc) { enc.encode(buf, len) }
@@ -1508,6 +1680,7 @@ class CastService : Service() {
         activeMuteHandling = AudioCaptureBackend.LocalMuteHandling.MANAGED_BY_GLOBAL_STREAM_MUTE
         stopLocalMonitor()
         synchronized(captureLock) {
+            stopPcmEncoderThread()
             stopCaptureOnlyLocked()
             encoder?.release(); encoder = null
             runCatching { projection?.stop() }
@@ -1516,16 +1689,32 @@ class CastService : Service() {
         val h = handle
         handle = 0L
         lastStats = ""
+        // 先快照：下面会把 activeInitialIps 和接收者集合清空，之后就没法知道该拆哪几台了
+        val teardownIps = (activeInitialIps + activeReceiverIps()).distinct()
+        rememberCastingIps(teardownIps)
         activeInitialIps = emptyList()
         clearActiveReceiverIps()
         lastNotificationSignature = ""
         if (h != 0L) {
-            Thread {
-                val finalStats = NativeBridge.stats(h)
-                AppLog.i(TAG, "FINAL $finalStats")
-                NativeBridge.stop(h)
-            }.start()
+            // 阻塞等拆流真正写完再往下走：以前是 detached 线程，服务一停进程被回收，
+            // CLOSE 根本没发出去，音箱留在 mirroring 态 → 系统级 MiPlay 搜不到它。
+            val latch = CountDownLatch(1)
+            Thread({
+                runCatching {
+                    val finalStats = NativeBridge.stats(h)
+                    AppLog.i(TAG, "FINAL $finalStats")
+                    NativeBridge.stop(h)
+                }.onFailure { AppLog.w(TAG, "stop 异常: ${it.message}") }
+                latch.countDown()
+            }, "cast-stop").apply {
+                priority = Thread.MAX_PRIORITY
+                isDaemon = false
+                start()
+            }
+            runCatching { latch.await(STOP_WAIT_MS, TimeUnit.MILLISECONDS) }
         }
+        // 句柄已丢 / 拆流超时 / 中途失败时再按 IP 逐台兜底补 CLOSE
+        teardownSpeakers(teardownIps, TEARDOWN_WAIT_MS)
         activeGrantSession?.let { sessionPolicy.hasReusableGrant(it) }
         activeGrantSession = null
         captureUid = -1

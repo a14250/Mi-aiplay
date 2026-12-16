@@ -103,4 +103,11 @@ object NativeBridge {
         rawResponseJson: String,
     ): String
     @JvmStatic external fun stop(handle: Long)
+
+    /**
+     * 事后释放一批音箱：逐台建控制连接、只发 CLOSE，清掉上次投送遗留的 mirroring 会话。
+     * 会话句柄已丢（崩溃 / 被系统杀掉）也能用，是「投送结束后系统级 MiPlay 搜不到音箱」的兜底。
+     * [ips] 逗号或空白分隔；返回 `ok=ip,ip\tfail=ip:原因`。
+     */
+    @JvmStatic external fun teardown(ips: String): String
 }

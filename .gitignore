@@ -34,3 +34,6 @@ build/
 dist/
 
 
+
+# 交叉编译本地依赖（compiler-rt builtins / libunwind 替身），不入库
+desktop/tools/

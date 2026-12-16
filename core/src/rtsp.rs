@@ -172,6 +172,14 @@ impl SourceRtsp {
             ("TimeOffset", offset_us.to_string()), ("Content-Length", "0".into())], &[], &["TimeOffset"])
     }
 
+    /// 源端主动拆流：WFD 标准的 `SET_PARAMETER wfd_trigger_method: TEARDOWN`。
+    ///
+    /// 只关 TCP 不发它，音箱侧会停在 mirroring 态（RTSP `Session: timeout=60` 内不复位），
+    /// 表现就是手机自带的 MiPlay 投送列表里搜不到这台音箱。
+    pub fn teardown_trigger(&self, cseq: u32) -> Vec<u8> {
+        self.param("SET_PARAMETER", cseq, "wfd_trigger_method: TEARDOWN\r\n")
+    }
+
     pub fn generic_ok(&self, cseq: u32) -> Vec<u8> {
         encode("RTSP/1.0 200 OK", &[("Date", Self::date()), ("Server", String::new()), ("CSeq", cseq.to_string()),
             ("Session", format!("{};timeout=60", self.session_id)), ("Content-Length", "0".into())], &[], &[])
