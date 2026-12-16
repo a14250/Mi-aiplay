@@ -6,6 +6,8 @@
 > ⚠️ **Beta 状态**：本桌面端在 Linux 上交叉编译产出，真机验证覆盖面有限，**bug 较多，不建议作为主力投送工具**。
 > 已知问题包括偶发无声、界面状态不同步、投送中切源需要先停止会话、左右立体声分离尚未调通（会软回退全轨）。
 > 稳定使用请优先选择 Android 端。
+>
+> 📦 **预编译包**：[下载 `AirPlay-Windows-0.3.11-beta.exe`](https://github.com/a14250/cozyting/releases/download/v0.3.11-beta/AirPlay-Windows-0.3.11-beta.exe)（需要自行加白；也可按下方「交叉编译」自行构建）
 
 > **上游归属**：本桌面端是 [JasirVoriya/cozyting](https://github.com/JasirVoriya/cozyting)（AGPL-3.0-only）的二次开发 Fork 新增模块，
 > 上游原作者 JasirVoriya，上游仓库 <https://github.com/JasirVoriya/cozyting>，基线提交 `2536a48`。
