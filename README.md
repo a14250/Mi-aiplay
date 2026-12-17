@@ -23,6 +23,7 @@
 </p>
 
 <p>
+  <a href="https://github.com/a14250/cozyting/releases/download/v0.9.21/AirPlay-0.9.21.apk"><img alt="Download Android APK" src="https://img.shields.io/badge/Download-Android%20APK%200.9.21-3DDC84?style=flat-square&logo=android&logoColor=white"></a>
   <a href="https://github.com/a14250/cozyting/releases/download/v0.3.11-beta/AirPlay-Windows-0.3.11-beta.exe"><img alt="Download Windows Beta" src="https://img.shields.io/badge/Download-Windows%20Beta%20exe-E56D48?style=flat-square&logo=windows&logoColor=white"></a>
   <img alt="Android Stable" src="https://img.shields.io/badge/Android-Stable-3DDC84?style=flat-square">
   <img alt="Windows Beta" src="https://img.shields.io/badge/Windows-Beta-E56D48?style=flat-square">
@@ -134,8 +135,9 @@
 >
 > 📦 **获取方式**
 >
-> - **Windows Beta 包**：[下载 `AirPlay-Windows-0.3.11-beta.exe`](https://github.com/a14250/cozyting/releases/download/v0.3.11-beta/AirPlay-Windows-0.3.11-beta.exe)（19 MB，免安装，[全部 Release](https://github.com/a14250/cozyting/releases)）· 也可按 [`desktop/README.md`](desktop/README.md) 自行交叉编译
-> - **Android 安装包**：本分支不分发 APK，请前往上游 [GitHub Releases](https://github.com/JasirVoriya/cozyting/releases) 获取原版
+> - **Android 稳定版**：[下载 `AirPlay-0.9.21.apk`](https://github.com/a14250/cozyting/releases/download/v0.9.21/AirPlay-0.9.21.apk)（10 MB，Android 10+ / arm64）· 可覆盖安装旧版
+> - **Windows Beta 包**：[下载 `AirPlay-Windows-0.3.11-beta.exe`](https://github.com/a14250/cozyting/releases/download/v0.3.11-beta/AirPlay-Windows-0.3.11-beta.exe)（19 MB，免安装）· 也可按 [`desktop/README.md`](desktop/README.md) 自行交叉编译
+> - 全部版本：[GitHub Releases](https://github.com/a14250/cozyting/releases)
 > 📑 **快速导航**：[一分钟看懂窝爱听](#-一分钟看懂窝爱听) · [解决哪些痛点](#一解决哪些痛点) · [核心功能一览](#二核心功能一览) · [界面实机一览](#三界面实机一览深色--浅色双主题) · [3 步快速上手](#四3-步快速上手普通用户) · [常见问题 FAQ](#五常见问题faq) · [技术架构与开发者指南](#六技术架构与核心实现)
 
 ---
