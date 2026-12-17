@@ -225,6 +225,16 @@
 
 ## 三、界面实机一览（深色 / 浅色双主题）
 
+### 本分支真机运行画面（Android 0.9.21）
+
+<p align="center">
+  <img src="docs/assets/screenshots/fork/android-0.9.21-casting.png" width="380" alt="AirPlay Android 0.9.21 真机界面：三台小爱音箱同步投送中，AAC-LC 48k、1004 kbps、实时延迟 287 ms，本机播放与三台音箱各自独立音量">
+</p>
+
+> 上图是 0.9.21 装在本机上的实际画面，非设计稿：一台小米音箱 + 两台小爱音箱 Pro 同时投送，三台延迟读数一致（287 ms），本机播放与每台音箱各自独立音量，顶部切换 4 档延迟。播放器为内置本地音乐源，带内嵌歌词滚动。
+
+### 上游原版界面（渲染图）
+
 > 以下界面由 Android 真实视图代码直接渲染输出，采用匿名示例歌单与示例局域网地址，直观展示日常多音箱投送与双主题体验。
 
 ![窝爱听 CozyTing 主界面多音箱同步投送深色浅色双主题截图，显示专辑封面氛围、独立音量条与毫秒级实时延迟](docs/assets/screenshots/01-main-casting-dark-vs-light.png)
