@@ -6,11 +6,11 @@
   <img alt="窝爱听（CozyTing）— 非小米手机也能用的小米妙播 / MiPlay 纯局域网多音箱音频投送应用" src="docs/assets/hero-banner-light.svg" width="100%">
 </picture>
 
-# 窝爱听（CozyTing）· 个人增强版
+# Mi-aiplay · 局域网音频投送
 
 **Android 端稳定可用 · Windows 桌面端 Beta**
 
-<sub>上游原版纯局域网 MiPlay 投送能力，加上本分支新增的 Windows 桌面投送端</sub>
+<sub>基于上游「窝爱听（CozyTing）」的纯局域网 MiPlay 投送能力，加上本分支新增的 Windows 桌面投送端</sub>
 
 <p>
   <strong>简体中文</strong> · <a href="README_EN.md">English</a> · <a href="README_JA.md">日本語</a> ·
